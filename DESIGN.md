@@ -1312,7 +1312,7 @@ Muito semelhante ao painel do convidado (§6.4), com as mesmas peças.
   inteiro** (restaurantes, bares, flores, bolos…): nas primeiras 48 h volta
   tudo (está cativo); depois pode cancelar na mesma e recebe o valor **menos
   a taxa de serviço** e **menos a parte do parceiro** — 2,5 % com mais de 30
-  dias, 10 % entre 7 e 30, 25 % a menos de 7 dias do evento. Se a regra do
+  dias, 10 % entre 7 e 30, 25 % a menos de 7 dias do evento. **Nos restaurantes** (pedido 2026-12-26, mockups 22 e 28): passadas as 48 h, fica sempre **20 % para o restaurante** (menos a taxa de serviço da À Nossa!, como em qualquer pagamento) e a taxa de serviço não volta; o mesmo quando alguém de um «Pago eu» não vai (22). Se a regra do
   parceiro devolver mais, vale essa. Antes de pagar, a nota «Depois de
   pagares, tens 48 h para cancelar e receber tudo de volta. Depois disso,
   ainda podes cancelar, mas a taxa de serviço não é devolvida e parte do
