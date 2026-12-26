@@ -1161,6 +1161,8 @@ grupo em maiúsculas (24 acima, 12 abaixo). Blocos permitidos
 **Taxas e preços no texto:** dizer sempre a taxa como fica («2 % + 1 €»),
 nunca só o desconto («−2 %»), quando se sabe o valor.
 
+**Totais por secção** (regra do Rafael, 2026-12-26, mockup 20): nas páginas de resumo antes de pagar, cada secção com valores (menus, extras…) acaba com o seu total por baixo — «Total dos menus» 13 à esquerda e o valor 16 negrito à direita —, sem a caixa cinzenta de contas. Na barra fixa, «TOTAL» + o valor 20 e, logo por baixo, à direita, **«Inclui X € de taxa de serviço»** 13. Vale para todos os resumos e contas (reservas e mesa), na app e na web.
+
 ## 6.4 Painel do convidado (mockups «Painel do convidado», 2026-11-21)
 
 - **Topo:** foto do evento com, à esquerda, só a **seta para sair** (não há
