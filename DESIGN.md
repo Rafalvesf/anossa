@@ -1158,8 +1158,9 @@ grupo em maiúsculas (24 acima, 12 abaixo). Blocos permitidos
   centro por baixo. Preto para a ação principal; contorno quando a ação
   não é para incentivar («Cancelar subscrição»).
 
-**Taxas e preços no texto:** dizer sempre a taxa como fica («2 % + 1 €»),
-nunca só o desconto («−2 %»), quando se sabe o valor.
+**Taxa de serviço a quem paga — só o valor** (regra do Rafael, 2026-12-26, mockup 41f: «nas outras app nunca aparece»): nos resumos, contas e popups de pagar (reservas e mesa, na app e na web) mostra-se só **«Inclui X € de taxa de serviço»** 13 por baixo do total — **nunca a conta** («4 % + 1 €») nem uma linha com a percentagem. A percentagem fica nos Termos.
+
+**Taxas nos textos de venda** (Premium, convites, parceiro): dizer a taxa como fica («2 % + 1 €»), nunca só o desconto («−2 %»), quando se sabe o valor.
 
 **Totais por secção** (regra do Rafael, 2026-12-26, mockup 20): nas páginas de resumo antes de pagar, cada secção com valores (menus, extras…) acaba com o seu total por baixo — «Total dos menus» 13 à esquerda e o valor 16 negrito à direita —, sem a caixa cinzenta de contas. Na barra fixa, «TOTAL» + o valor 20 e, logo por baixo, à direita, **«Inclui X € de taxa de serviço»** 13. Vale para todos os resumos e contas (reservas e mesa), na app e na web.
 
