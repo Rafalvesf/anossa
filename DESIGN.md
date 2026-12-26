@@ -26,8 +26,9 @@ antigos ainda falam de pílulas e círculos pretos).
 - **Regras de espaçamento** (pedido do Rafael, 2026-12-26: «aplica como regra leis de espaçamento, abas iguais ou parecidas regem-se por elas»): **as mesmas margens e espaços na app e na web** — 20 dos lados, a seta de voltar no canto de cima, o título 28 a 8 da seta e o subtítulo 13 por baixo, títulos de secção com 24 por cima e 12 por baixo, a barra fixa de baixo a 20 dos lados. **Onde fica o conteúdo:** as páginas com listas que crescem ou fazem scroll começam em cima (título à esquerda); as páginas de **uma só pergunta ou mensagem** (o código do email, «Olá outra vez», «Pedido feito», os dados) ficam **um pouco acima do meio** (cerca de um terço da altura), com a seta em cima e a barra fixa em baixo. Páginas e abas iguais ou parecidas seguem sempre estas regras. **Na web**, a barra fixa de baixo, a navbar, os popups e as pesquisas ficam **sempre por cima da barra do navegador** e do teclado — nada fica escondido atrás delas (`tchinSafeBottom` no `index.html`, aplicado pelo `SafeTop` ao `padding.bottom`).
 - **Ícones de navegação sem círculo:** voltar, sino, carrinho, QR, partilhar,
   coração, ⋯, ☰ e «+» são **o ícone preto 24 sozinho** (área de toque 44).
-  Sobre uma foto ou o véu escuro do topo reduzido, **branco com sombra**
-  (`kPhotoIconShadows`, `V2RoundButton(onPhoto: true)`).
+  **Sobre uma foto** (regra do Rafael, 2026-12-26, mockups dos painéis): o ícone
+  branco 24 num **quadrado 36 verde `#4C7758` a 75 %**, cantos 6, sem sombra
+  (`V2RoundButton(onPhoto: true)`), em toda a app e na web.
 - **Cantos:** fotos e etiquetas **retas** (0); botões, pesquisa, filtros e
   pílulas com **cantos 6** (ligeira curva). Os cartões com foto já não têm
   moldura nem caixa: foto reta, o texto alinhado com ela por baixo.
