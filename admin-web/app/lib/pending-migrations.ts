@@ -853,6 +853,14 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "265",
     check: { kind: "marker", id: "266" },
   },
+  {
+    file: "267_taxa_sem_teto.sql",
+    date: "2026-12-26",
+    title: "Taxa de serviço sem o teto dos 2 000 €",
+    what: "A percentagem deixa de baixar acima de 2 000 €: quem paga fica sempre com 4 % + 1 € (Reino Unido 5 %, fora da Europa 6 %) e o parceiro com 4 % + 1 € (Premium 2 %) em todo o valor da reserva. O valor fixo, os descontos e o destaque não mudam.",
+    after: "266",
+    check: { kind: "marker", id: "267" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";
