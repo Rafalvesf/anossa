@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'top_fade.dart';
 
 import 'v2_kit.dart' show kPhotoIconShadows;
 
@@ -164,6 +165,8 @@ class ReducedTopBar extends StatelessWidget {
                     },
                   ),
                 ),
+              // O esbatido por cima do que passa por baixo (2026-12-27).
+              const TopFade(),
             ]),
           ),
         );
@@ -180,13 +183,13 @@ class _BarShape extends StatelessWidget {
   const _BarShape({required this.dark, required this.child});
 
   @override
+  // Reta, com a linha fina por baixo (pedido 2026-12-27; antes cantos 35 e sombra).
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           color: dark ? AppTheme.ink : Colors.white,
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(35)),
-          boxShadow: const [BoxShadow(color: Color(0x1F171713), blurRadius: 24, offset: Offset(0, 8))],
+          border: const Border(bottom: BorderSide(color: AppTheme.line)),
         ),
-        child: ClipRRect(borderRadius: const BorderRadius.vertical(bottom: Radius.circular(35)), child: child),
+        child: ClipRect(child: child),
       );
 }
 
