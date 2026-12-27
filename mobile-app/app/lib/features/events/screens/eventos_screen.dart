@@ -512,7 +512,7 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
         if (forYou.isNotEmpty) ...[
           const Padding(
             padding: EdgeInsets.fromLTRB(AppTheme.screenMargin, 26, AppTheme.screenMargin, 14),
-            child: BigTitle('Para ti', size: 30),
+            child: BigTitle('Para ti', size: 22),
           ),
           SizedBox(
             height: 292,
@@ -527,14 +527,12 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
           ),
           ?banner(20),
         ],
+        // Sem a linha de secção entre «Para ti» e «Hoje» (pedido do Rafael,
+        // 2026-12-27: como no mockup); 24 por cima do título.
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 16, AppTheme.screenMargin, 0),
-          child: Container(height: 2, color: AppTheme.sectionLine),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 20, AppTheme.screenMargin - 10, 14),
+          padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 24, AppTheme.screenMargin - 10, 12),
           child: Row(children: [
-            const Expanded(child: BigTitle('Hoje', size: 30)),
+            const Expanded(child: BigTitle('Hoje', size: 22)),
             V2RoundButton(
               icon: Hi.calendar,
               tooltip: 'Escolher o dia',
