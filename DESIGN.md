@@ -582,7 +582,7 @@ conteúdo, a frase **19** e o botão **64** com a seta (texto 19, círculo 46).
   cantos 35 em baixo, foto 40, nome 16 com o visto e a pílula verde
   «Responde em ~1 h»; ilha do evento 52 numa linha com o calendário e «Ver
   evento» preto 36; a hora 12 por baixo de **cada** mensagem; caixa de
-  escrever numa folha branca com cantos 35 em cima, as respostas rápidas
+  escrever numa barra branca reta, sem cantos, com a linha fina `#E3E3E3` por cima (pedido 2026-12-27), as respostas rápidas
   34 lá dentro, «+», caixa 48 e enviar):** bolha minha preta / dele branca, cantos 18 com o canto do lado
   a 6; dia numa pílula `#E6E6E6`; por baixo das minhas mensagens «hh:mm» e
   o ícone do estado (pedido 2026-11-24): **um visto cinzento** = enviada,
