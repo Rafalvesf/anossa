@@ -861,6 +861,13 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "266",
     check: { kind: "marker", id: "267" },
   },
+  {
+    file: "270_tarefa_faturacao.sql",
+    date: "2026-12-27",
+    title: "Tarefa IMPORTANTE: faturação",
+    what: "Junta ao «Pendentes» a tarefa da faturação: programa certificado ligado à app para a fatura da taxa de serviço, os dados da empresa e o que confirmar com o contabilista. Não muda mais nada.",
+    check: { kind: "marker", id: "270" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";
