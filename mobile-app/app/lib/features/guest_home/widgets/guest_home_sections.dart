@@ -297,20 +297,42 @@ class GuestDayStrip extends StatelessWidget {
 
 /// Local com Como chegar e dress code à vista.
 class GuestPlaceCard extends ConsumerWidget {
-  final GuestEvent event;
-  const GuestPlaceCard({super.key, required this.event});
+  final String eventId;
+  final String? venue;
+  final String? location;
+  final String? venueAddress;
+  final double? venueLatitude;
+  final double? venueLongitude;
+  GuestPlaceCard({super.key, required GuestEvent event})
+      : eventId = event.eventId,
+        venue = event.venue,
+        location = event.location,
+        venueAddress = event.venueAddress,
+        venueLatitude = event.venueLatitude,
+        venueLongitude = event.venueLongitude;
+
+  /// O mesmo «Como chegar» no painel do organizador (pedido 2026-12-27).
+  const GuestPlaceCard.fields({
+    super.key,
+    required this.eventId,
+    this.venue,
+    this.location,
+    this.venueAddress,
+    this.venueLatitude,
+    this.venueLongitude,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appVenue = (event.venueAddress?.isNotEmpty == true && event.venueLatitude != null)
+    final appVenue = (venueAddress?.isNotEmpty == true && venueLatitude != null)
         ? null
-        : ref.watch(eventVenueProvider(event.eventId)).asData?.value;
-    final name = event.venue?.isNotEmpty == true ? event.venue : (appVenue?.name ?? event.location);
-    final address = event.venueAddress?.isNotEmpty == true
-        ? event.venueAddress
-        : (appVenue?.address ?? (event.venue?.isNotEmpty == true ? event.location : null));
-    final lat = event.venueLatitude ?? (event.venueAddress?.isNotEmpty == true ? null : appVenue?.latitude);
-    final lng = event.venueLongitude ?? (event.venueAddress?.isNotEmpty == true ? null : appVenue?.longitude);
+        : ref.watch(eventVenueProvider(eventId)).asData?.value;
+    final name = venue?.isNotEmpty == true ? venue : (appVenue?.name ?? location);
+    final address = venueAddress?.isNotEmpty == true
+        ? venueAddress
+        : (appVenue?.address ?? (venue?.isNotEmpty == true ? location : null));
+    final lat = venueLatitude ?? (venueAddress?.isNotEmpty == true ? null : appVenue?.latitude);
+    final lng = venueLongitude ?? (venueAddress?.isNotEmpty == true ? null : appVenue?.longitude);
     if (name?.isNotEmpty != true && address?.isNotEmpty != true) return const SizedBox.shrink();
     final title = name?.isNotEmpty == true ? name! : address!;
     // Mockup «Páginas do convidado» → Início (2026-11-15): «Como chegar»

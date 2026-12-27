@@ -393,6 +393,25 @@ class V2SetRow extends StatelessWidget {
 /// Sombra dos ícones de navegação por cima de fotos (sem círculo, 2026-11-30).
 const kPhotoIconShadows = [Shadow(color: Color(0x80000000), blurRadius: 6)];
 
+/// Ícone sobre uma foto (regra do Rafael, 2026-12-26; DESIGN.md §0): o
+/// ícone branco 24 num quadrado 36 verde `#4C7758` a 75 %, cantos 6, sem
+/// sombra.
+class PhotoIconBox extends StatelessWidget {
+  final IconData icon;
+  const PhotoIconBox(this.icon, {super.key});
+
+  static const color = Color(0xBF4C7758);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+        child: Icon(icon, size: 24, color: Colors.white),
+      );
+}
+
 class V2RoundButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -417,7 +436,7 @@ class V2RoundButton extends StatelessWidget {
           // Sem círculo: o ícone preto 24 sozinho, área de toque 44
           // (DESIGN.md §2, pedido 2026-11-30). Sobre fotos, branco com sombra.
           alignment: Alignment.center,
-          child: Icon(icon, size: 24, color: onPhoto ? Colors.white : AppTheme.ink, shadows: onPhoto ? kPhotoIconShadows : null),
+          child: onPhoto ? PhotoIconBox(icon) : Icon(icon, size: 24, color: AppTheme.ink),
         ),
       ),
     );

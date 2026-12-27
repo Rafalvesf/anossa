@@ -23,7 +23,7 @@ import '../../../shared/widgets/guest_bottom_nav.dart';
 import '../../../shared/widgets/snappy_tap.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/v2_kit.dart';
-import '../../../shared/widgets/reduced_top_bar.dart';
+import '../../../shared/widgets/dash_locked_top.dart';
 import 'guest_table_screen.dart';
 import '../widgets/guest_home_sections.dart';
 import '../widgets/guest_dashboard.dart';
@@ -460,35 +460,37 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
     final cover = event.coverPhotoUrl;
     return Stack(children: [
       list,
+      // Topo preso (pedido 2026-12-27, o mesmo do organizador): ao descer, a
+      // barra branca com a capa quadrada, o nome, a caixa do dia e
+      // «Alterar».
       Positioned(
         left: 0,
         right: 0,
         top: 0,
-        child: ReducedTopBar(
+        child: DashLockedTop(
           scroll: _scroll,
-          showAfter: 230,
-          leading: ReducedTopAction(Hi.arrowLeft, label: 'Sair do evento', onTap: exit),
-          thumb: cover != null && cover.isNotEmpty
-              ? Image.network(cover, fit: BoxFit.cover,
-                  errorBuilder: (context, error, stack) => V2Avatar(event.displayNames, size: 32), frameBuilder: skeletonImageFrame)
-              : V2Avatar(event.displayNames, size: 32),
-          // A capa escurecida por trás da barra (pedido 2026-11-23).
-          background: cover != null && cover.isNotEmpty
-              ? Image.network(cover, fit: BoxFit.cover,
-                  errorBuilder: (context, error, stack) => const ColoredBox(color: Color(0xFF3A3733)), frameBuilder: skeletonImageFrame)
-              : const ColoredBox(color: Color(0xFF3A3733)),
-          title: event.displayNames,
-          meta: date == null ? '' : formatShortDatePt(date),
+          collapseAt: overlap ? 200 : 230,
+          onBack: exit,
+          data: DashLockedData(
+            thumb: cover != null && cover.isNotEmpty
+                ? Image.network(cover, fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) => V2Avatar(event.displayNames, size: 52), frameBuilder: skeletonImageFrame)
+                : V2Avatar(event.displayNames, size: 52),
+            title: event.displayNames,
+            meta: place,
+            date: date,
+            when: DashLockedTop.whenLine(date, event.ceremonyTime),
+            line2: [
+              '$label ${topBig.toLowerCase()}'.trim(),
+              if (who != null) who[0].toLowerCase() + who.substring(1),
+              if (declined) 'não vais',
+            ].join(', '),
+            button: declined ? 'Mudar' : (going ? 'Alterar' : null),
+            onButton: declined || going ? editAnswer : null,
+          ),
           actions: [
-            if (groupOn) ReducedTopAction(Hi.chatBubbleOvalLeft, label: 'Grupo do evento', onTap: openGroup, count: unread),
-            if (hasPlace && !declined && !isPast) ReducedTopAction(Hi.mapPin, label: 'Como chegar', onTap: goToPlace),
-          ],
-          sections: [
-            ('Para fazer', _todoKey),
-            ('A tua mesa', _tableKey),
-            ('Programa', _programKey),
-            ('Dress code', _dressKey),
-            ('Como chegar', _placeKey),
+            if (groupOn) DashLockedAction(Hi.chatBubbleOvalLeft, 'Grupo do evento', openGroup, count: unread),
+            if (hasPlace && !declined && !isPast) DashLockedAction(Hi.mapPin, 'Como chegar', goToPlace),
           ],
         ),
       ),
