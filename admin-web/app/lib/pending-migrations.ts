@@ -865,7 +865,7 @@ export const MIGRATIONS: PendingMigration[] = [
     file: "269_menus_extras_seccoes_grupos_custo.sql",
     date: "2026-12-27",
     title: "Menus de grupo, secções e partes, o que inclui, IVA e custo",
-    what: "Apagar um menu ou extra arquiva-o (as reservas ficam como estão). O grupo define-se nos Lugares (9 pessoas por omissão) e cada menu pode ser de grupo, só para grupos e ter preço de grupo. Secções criadas e partes (o «Outros» passa a secção criada), um extra em várias secções, o que inclui e não inclui a partir dos extras (1 por pessoa ou à discrição), o IVA por menu e extra, e os ingredientes, o custo e a margem que só o restaurante vê. O que vem incluído no menu deixa de se pagar.",
+    what: "Apagar um menu ou extra arquiva-o (as reservas ficam como estão). O grupo define-se nos Lugares (9 pessoas por omissão) e cada menu pode ser de grupo, só para grupos e ter preço de grupo. Secções criadas e partes (o «Outros» passa a secção criada), um extra em várias secções, o que inclui e não inclui a partir dos extras (1 por pessoa ou à discrição), o IVA por menu e extra, e os ingredientes, o custo e a margem que só o restaurante vê. O que vem incluído no menu deixa de se pagar. Os apagados já não contam: até 10 menus vivos, o perfil completo conta só os vivos e não se reserva um menu ou extra apagado.",
     after: "268",
     check: { kind: "marker", id: "269" },
   },
