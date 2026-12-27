@@ -112,11 +112,11 @@ class ChatHeader extends StatelessWidget {
           ),
         );
     return Container(
-      // Prancheta «Conversa» (2026-11-24): branco, cantos 35 em baixo.
-      decoration: BoxDecoration(
+      // Branco e reto, com a linha fina por baixo (pedido 2026-12-27; antes
+      // cantos 35 e sombra). O esbatido fica por cima das mensagens (TopFade).
+      decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(kNavRadius)),
-        boxShadow: [BoxShadow(color: AppTheme.ink.withValues(alpha: 0.06), blurRadius: 14, offset: const Offset(0, 4))],
+        border: Border(bottom: BorderSide(color: AppTheme.line)),
       ),
       padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 20, 20, 14),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
