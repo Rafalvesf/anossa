@@ -39,13 +39,13 @@ final coupleBookingsProvider = FutureProvider<List<CoupleBooking>>((ref) async {
     if (done.any((d) => d) && ref.mounted) ref.invalidateSelf();
   }));
   const cols = 'id, wedding_id, partner_id, event_date, total_amount, deposit_amount, status, confirmed_at, '
-      'partner_profiles(business_name, cover_photo_url, partner_profile_categories(partner_categories(label_pt))), '
+      'partner_profiles(business_name, cover_photo_url, address_line, city, partner_profile_categories(partner_categories(label_pt))), '
       'payments(id, type, status, amount, due_at)';
   // Do mais novo para o mais antigo: choice_mode (190, para saber se o
   // organizador escolhe os menus) e private_owner (116, contratações em
   // segredo); cada nível cai para o anterior se a migração não correu.
   List<dynamic>? rows;
-  for (final extra in [', private_owner, choice_mode', ', private_owner', '']) {
+  for (final extra in [', private_owner, choice_mode, people, payer_mode, choice_deadline', ', private_owner, choice_mode', ', private_owner', '']) {
     try {
       rows = await supabase.from('bookings').select('$cols$extra').eq('couple_id', userId).order('event_date', ascending: true);
       break;
@@ -99,6 +99,14 @@ CoupleBooking _coupleBookingFromRow(Map<String, dynamic> row) {
         .fold<double>(0, (sum, p) => sum + (p['amount'] as num).toDouble()),
     isPrivate: row['private_owner'] != null,
     confirmedAt: DateTime.tryParse('${row['confirmed_at'] ?? ''}')?.toLocal(),
+    people: (row['people'] as num?)?.toInt(),
+    payerMode: row['payer_mode'] as String?,
+    choiceDeadline: DateTime.tryParse('${row['choice_deadline'] ?? ''}')?.toLocal(),
+    partnerAddress: [
+      for (final x in [partner?['address_line'], partner?['city']])
+        if (x is String && x.trim().isNotEmpty) x.trim(),
+    ].join(', '),
+    paidCount: payments.cast<Map<String, dynamic>>().where((p) => p['status'] == 'paid').length,
   );
 }
 

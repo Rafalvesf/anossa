@@ -1588,12 +1588,26 @@ class CoupleBooking {
     this.paidAmount = 0,
     this.isPrivate = false,
     this.confirmedAt,
+    this.people,
+    this.payerMode,
+    this.choiceDeadline,
+    this.partnerAddress = '',
+    this.paidCount = 0,
   });
 
   /// Contratação em segredo (migração 116): só quem a fez a vê.
   final bool isPrivate;
 
   /// Quando ficou confirmada (`bookings.confirmed_at`).
+  /// 28a: pessoas, quem paga ('each' = cada um o seu), o prazo para
+  /// escolher e pagar, a morada do parceiro e quantos pagamentos pagos.
+  final int? people;
+  final String? payerMode;
+  final DateTime? choiceDeadline;
+  final String partnerAddress;
+  final int paidCount;
+  bool get eachPays => payerMode == 'each';
+
   final DateTime? confirmedAt;
 
   /// Total já pago na app (pagamentos `paid`, sem a comissão).
