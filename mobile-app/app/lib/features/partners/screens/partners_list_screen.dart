@@ -336,7 +336,7 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                       // A mesma pesquisa do Explorar (pedido 2026-12-19):
                       // cinzenta, sem linha, cantos 6, 48.
                       Expanded(
-                        child: SearchPill(controller: _search, hint: 'Espaços, fotografia, flores…'),
+                        child: SearchPill(controller: _search, hint: 'Procurar parceiros'),
                       ),
                       const SizedBox(width: 10),
                       SnappyTap(

@@ -15,7 +15,7 @@ import '../../../shared/widgets/dense_card.dart';
 import '../../../core/events/event_people.dart';
 import '../../../shared/widgets/attendees_line.dart';
 import '../../../shared/widgets/photo_card.dart' show CardsDivider, PhotoCard;
-import '../../partners/widgets/partner_cards.dart' show InfoTag;
+import '../../partners/widgets/partner_cards.dart' show InfoTag, FacesStack;
 import '../../../core/tasks/task_models.dart' show taskPriorityWeight, taskPriorityFromDb;
 import 'package:copo_dagua_app/features/events/screens/tickets_screens.dart';
 import '../../../shared/widgets/search_pill.dart';
@@ -170,17 +170,12 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
       final hay = [e.displayNames, e.venue ?? '', e.location ?? '', e.eventType.label].join(' ').toLowerCase();
       if (!q.split(RegExp(r'\s+')).every(hay.contains)) return false;
     }
+    final r = _when.range(DateTime.now());
+    if (r == null) return true;
     final d = e.date;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    switch (_when) {
-      case _When.any:
-        return true;
-      case _When.today:
-        return d != null && d.year == today.year && d.month == today.month && d.day == today.day;
-      case _When.month:
-        return d != null && d.year == now.year && d.month == now.month && !d.isBefore(today);
-    }
+    if (d == null) return false;
+    final day = DateTime(d.year, d.month, d.day);
+    return !day.isBefore(r.$1) && !day.isAfter(r.$2);
   }
 
 
@@ -200,15 +195,39 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final from = e.startsOn.isBefore(today) ? today : e.startsOn;
     final to = e.lastDay;
-    bool overlaps(DateTime a, DateTime b) => !to.isBefore(a) && !from.isAfter(b);
-    switch (_when) {
-      case _When.any:
-        return true;
-      case _When.today:
-        return overlaps(today, today);
-      case _When.month:
-        return overlaps(today, DateTime(now.year, now.month + 1, 0));
-    }
+    final r = _when.range(now);
+    return r == null || (!to.isBefore(r.$1) && !from.isAfter(r.$2));
+  }
+
+  /// Filtros em popup (mockup «Explorar, filtros», 2026-12-27): Quando e
+  /// Preço, cada um numa fila de pílulas 38 (a escolhida verde), «Limpar» +
+  /// «Ver N eventos».
+  Future<void> _showFilters() async {
+    final publicAll = ref.read(publicEventsProvider).value ?? const <PublicEvent>[];
+    final realAll = ref.read(externalEventsProvider).value ?? const <ExternalEvent>[];
+    final picked = await showIslandSheet<(_When, String?)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _ExploreFiltersSheet(
+        when: _when,
+        price: _price,
+        zone: _zone,
+        count: (w, p) {
+          final keepW = _when, keepP = _price;
+          _when = w;
+          _price = p;
+          final n = publicAll.where(_matches).length + realAll.where(_matchesReal).length;
+          _when = keepW;
+          _price = keepP;
+          return n;
+        },
+      ),
+    );
+    if (picked == null) return;
+    setState(() {
+      _when = picked.$1;
+      _price = picked.$2;
+    });
   }
 
   Future<void> _refresh() async {
@@ -253,6 +272,12 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
       for (final e in allReal) e.city,
       for (final e in allPublic) if ((e.location ?? '').trim().isNotEmpty) e.location!.trim(),
     }.toList()
+      ..sort();
+    // Os tipos dos eventos que há (as abas das categorias do Explorar).
+    final kinds = <String>{
+      for (final e in allPublic) e.eventType.label,
+      for (final e in allReal) e.categoryLabel,
+    }.where((k) => k.trim().isNotEmpty).toList()
       ..sort();
     final hasMine = myEvents.isNotEmpty || invited.isNotEmpty;
 
@@ -396,7 +421,7 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
     final adB = pickBannerAd(ads, 'explorar.meio', _zone);
     // A feita no admin (Modo criador): fica no lugar da caixa verde automática.
     final topCard = pickTopCard(ads, 'explorar.topo', _zone);
-    final forYouCards = <Widget>[for (final it in forYou) _SquareEventCard(item: it)];
+    final forYouCards = <Widget>[for (final it in forYou) _ExploreCard(item: it, width: 220, photoHeight: 220)];
     // No Modo criador do admin o lugar vê-se mesmo vazio (tracejado).
     if (adC != null || (creatorMode && forYouCards.isNotEmpty)) {
       forYouCards.insert(
@@ -417,8 +442,8 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
       forYouCards
         ..removeRange(kCarouselMax, forYouCards.length)
         ..add(SeeMoreTile(
-          width: 150,
-          height: 150,
+          width: 220,
+          height: 220,
           onTap: () => openSeeAll(
             context,
             title: 'Para ti',
@@ -483,8 +508,36 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 14, AppTheme.screenMargin, 0),
-        child: SearchPill(controller: _search, hint: 'Procurar por nome ou zona'),
+        // A pesquisa com o botão dos filtros 48 ao lado (mockup 2026-12-27),
+        // como nos Parceiros.
+        child: Row(children: [
+          Expanded(child: SearchPill(controller: _search, hint: 'Procurar eventos')),
+          const SizedBox(width: 10),
+          SnappyTap(
+            onTap: _showFilters,
+            semanticLabel: 'Filtros',
+            child: Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: AppTheme.inset, borderRadius: BorderRadius.circular(6)),
+              child: const Icon(Hi.adjustmentsHorizontal, size: 20, color: AppTheme.ink),
+            ),
+          ),
+        ]),
       ),
+      // Categorias em abas (mockup 2026-12-27): «Todos» e os tipos dos
+      // eventos que há, a escolhida maior e verde.
+      if (kinds.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: LineTabs(
+            accent: true,
+            tabs: [const LineTab('Todos'), for (final k in kinds) LineTab(k)],
+            selected: _kind == null ? 0 : kinds.indexOf(_kind!) + 1,
+            onSelect: (i) => setState(() => _kind = i == 0 ? null : kinds[i - 1]),
+          ),
+        ),
       // Caixa de destaque do Explorar (pedido 2026-12-14): quem ainda não
       // organiza nada que venha aí é convidado a criar um evento.
       if ((topCard != null || creatorMode) && !filtering)
@@ -519,16 +572,32 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
         )
       else ...[
         if (forYou.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.fromLTRB(AppTheme.screenMargin, 26, AppTheme.screenMargin, 14),
-            child: BigTitle('Para ti', size: 22),
+          // «Ver todos» verde 14 à direita do título, só com mais de 5
+          // (mockup 2026-12-27).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 26, AppTheme.screenMargin, 0),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const Expanded(child: BigTitle('Para ti', size: 22)),
+              if (forYou.length > kCarouselMax)
+                SnappyTap(
+                  onTap: () => openSeeAll(
+                    context,
+                    title: 'Para ti',
+                    count: forYou.length,
+                    itemBuilder: (_, k) => _WideEventCard(item: forYou[k]),
+                  ),
+                  child: const Text('Ver todos', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.action)),
+                ),
+            ]),
           ),
+          // Fotos quadradas 220; a fila vai de borda a borda com espaço em
+          // cima e em baixo para a sombra (regra da sombra, 2026-12-27).
           SizedBox(
-            height: 292,
+            height: 380,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenMargin),
+              padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 12, AppTheme.screenMargin, 24),
               itemCount: forYouCards.length,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, i) => forYouCards[i],
@@ -1316,7 +1385,30 @@ class _InvitedEventCard extends ConsumerWidget {
 enum _When {
   any('Todos', 'Todos'),
   today('Hoje', 'Hoje'),
+  tomorrow('Amanhã', 'Amanhã'),
+  weekend('Este fim de semana', 'Fim de semana'),
   month('Este mês', 'Este mês');
+
+  /// Os dias que conta (do primeiro ao último, inclusive); `null` = todos.
+  (DateTime, DateTime)? range(DateTime now) {
+    final t = DateTime(now.year, now.month, now.day);
+    switch (this) {
+      case _When.any:
+        return null;
+      case _When.today:
+        return (t, t);
+      case _When.tomorrow:
+        final d = t.add(const Duration(days: 1));
+        return (d, d);
+      case _When.weekend:
+        // Sexta a domingo desta semana (a partir de hoje).
+        final sun = t.add(Duration(days: DateTime.sunday - t.weekday));
+        final fri = sun.subtract(const Duration(days: 2));
+        return (fri.isBefore(t) ? t : fri, sun);
+      case _When.month:
+        return (t, DateTime(now.year, now.month + 1, 0));
+    }
+  }
 
   const _When(this.label, this.short);
   final String label;
@@ -1745,7 +1837,13 @@ class _ExploreItem {
   final String interestId;
   final bool interestExternal;
 
+  /// «Sáb 3 jan 20:30» (1.ª linha do cartão) e o rodapé («12 vão»).
+  final String when;
+  final String footer;
+
   const _ExploreItem({
+    this.when = '',
+    this.footer = '',
     required this.interestId,
     this.interestExternal = false,
     required this.day,
@@ -1757,6 +1855,15 @@ class _ExploreItem {
     required this.photo,
     required this.route,
   });
+
+  /// «Sáb 3 jan 20:30» / «Hoje 20:30».
+  static String _whenLine(DateTime? d, String? time) {
+    if (d == null) return '';
+    final now = DateTime.now();
+    final today = d.year == now.year && d.month == now.month && d.day == now.day;
+    final t = time == null || time.isEmpty ? '' : ' ${time.substring(0, time.length.clamp(0, 5))}';
+    return today ? 'Hoje$t' : '${_weekdaysShort[d.weekday - 1]} ${d.day} ${_monthsShort[d.month - 1]}$t';
+  }
 
   static String _tag(DateTime d, String? time) {
     final now = DateTime.now();
@@ -1779,6 +1886,8 @@ class _ExploreItem {
           : SizedNetworkImage(e.coverPhotoUrl!, fit: BoxFit.cover),
       route: '/evento/${e.eventId}',
       interestId: e.eventId,
+      when: _whenLine(e.date, e.time),
+      footer: e.goingCount > 0 ? '${e.goingCount} ${e.goingCount == 1 ? 'vai' : 'vão'}' : 'Sê o primeiro a ir!',
     );
   }
 
@@ -1798,6 +1907,8 @@ class _ExploreItem {
       route: '/evento-real/${e.id}',
       interestId: e.id,
       interestExternal: true,
+      when: _whenLine(from, e.timeLabel),
+      footer: e.isFree ? 'Entrada livre' : 'Bilhetes no site',
     );
   }
 
@@ -1861,43 +1972,73 @@ class _SquareEventCard extends StatelessWidget {
       );
 }
 
-/// Cartão grande de «HOJE» (mockup 2026-11-30): foto 200 reta a toda a
-/// largura, o dia e a hora à esquerda e a entrada à direita em etiquetas
-/// pretas, o nome 19 e o sítio 13.
+/// Cartão do Explorar (mockups 2026-12-27, igual ao dos Parceiros): foto
+/// com cantos 6 e a sombra, o dia numa etiqueta reta verde, título 19 com o
+/// coração 24 à direita, duas linhas 13 (o dia e a hora; o sítio), a linha
+/// fina e o rodapé com 3 fotos de pessoas e o preço («ENTRADA»).
+class _ExploreCard extends StatelessWidget {
+  final _ExploreItem item;
+  final double? width;
+  final double photoHeight;
+  const _ExploreCard({required this.item, this.width, this.photoHeight = 170});
+
+  @override
+  Widget build(BuildContext context) {
+    const meta = TextStyle(fontSize: 13, color: AppTheme.inkMuted);
+    return Builder(
+      builder: (context) => SnappyTap(
+        onTap: () {
+          ExpandOrigin.capture(context);
+          context.push(item.route);
+        },
+        child: SizedBox(
+          width: width,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              height: photoHeight,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Stack(fit: StackFit.expand, children: [
+                  item.photo(),
+                  Positioned(left: 10, top: 10, child: PhotoPill(item.dayTag)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: Text(item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 19, height: 1.2, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+              ),
+              const SizedBox(width: 8),
+              InterestedTag(eventId: item.interestId, external: item.interestExternal, iconOnly: true),
+            ]),
+            if (item.when.isNotEmpty) Text(item.when, maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
+            if (item.meta.isNotEmpty) Text(item.meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1, thickness: 1, color: Color(0xFFD9D9D9))),
+            Row(children: [
+              const FacesStack(people: []),
+              const SizedBox(width: 8),
+              Expanded(child: Text(item.footer, maxLines: 1, overflow: TextOverflow.ellipsis, style: meta)),
+              const SizedBox(width: 8),
+              PriceBox('ENTRADA', item.price, outlined: true),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _WideEventCard extends StatelessWidget {
   final _ExploreItem item;
   const _WideEventCard({required this.item});
 
   @override
-  Widget build(BuildContext context) => Builder(
-        builder: (context) => SnappyTap(
-          onTap: () {
-            ExpandOrigin.capture(context);
-            context.push(item.route);
-          },
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              height: 200,
-              child: Stack(fit: StackFit.expand, children: [
-                item.photo(),
-                Positioned(left: 10, top: 10, child: PhotoPill(item.dayTag)),
-                Positioned(right: 10, top: 10, child: PhotoPill(item.price)),
-              ]),
-            ),
-            const SizedBox(height: 10),
-            Text(item.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 19, height: 1.2, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-            if (item.meta.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(item.meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
-              ),
-            InterestedTag(eventId: item.interestId, external: item.interestExternal),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) => _ExploreCard(item: item);
 }
 
 /// Cartão quadrado de um evento público (fora do Explorar: «Vai a» no
@@ -2124,6 +2265,114 @@ class _InvitedEventLine extends ConsumerWidget {
         markEventOpened(event.eventId);
         context.push('/guest-home/${event.eventId}');
       },
+    );
+  }
+}
+
+
+/// Popup dos filtros do Explorar (mockup 2026-12-27).
+class _ExploreFiltersSheet extends StatefulWidget {
+  final _When when;
+  final String? price;
+  final String? zone;
+  final int Function(_When, String?) count;
+  const _ExploreFiltersSheet({required this.when, required this.price, required this.zone, required this.count});
+
+  @override
+  State<_ExploreFiltersSheet> createState() => _ExploreFiltersSheetState();
+}
+
+class _ExploreFiltersSheetState extends State<_ExploreFiltersSheet> {
+  late _When _when = widget.when;
+  late String? _price = widget.price;
+
+  Widget _caps(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 24, AppTheme.screenMargin, 12),
+        child: Text(t, style: const TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700, color: AppTheme.inkMuted)),
+      );
+
+  Widget _row(List<(String, bool, VoidCallback)> pills) => SizedBox(
+        height: 38,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenMargin),
+          itemCount: pills.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final (label, on, tap) = pills[i];
+            return SnappyTap(
+              onTap: tap,
+              child: Container(
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: on ? AppTheme.action : AppTheme.inset, borderRadius: BorderRadius.circular(6)),
+                child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: on ? Colors.white : AppTheme.ink)),
+              ),
+            );
+          },
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.count(_when, _price);
+    return SafeArea(
+      top: false,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(AppTheme.screenMargin, 16, AppTheme.screenMargin, 0),
+          child: Text('Filtros', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 2, AppTheme.screenMargin, 0),
+          child: Text(widget.zone == null ? 'Eventos em todas as zonas' : 'Eventos em ${widget.zone}',
+              style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+        ),
+        _caps('QUANDO'),
+        _row([
+          for (final w in [_When.today, _When.tomorrow, _When.weekend, _When.month])
+            (w.label, _when == w, () => setState(() => _when = _when == w ? _When.any : w)),
+        ]),
+        _caps('PREÇO'),
+        _row([
+          ('Grátis', _price == 'free', () => setState(() => _price = _price == 'free' ? null : 'free')),
+          ('Pago', _price == 'paid', () => setState(() => _price = _price == 'paid' ? null : 'paid')),
+          ('Qualquer', _price == null, () => setState(() => _price = null)),
+        ]),
+        const SizedBox(height: 24),
+        const Divider(height: 1, thickness: 1, color: AppTheme.line),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 16, AppTheme.screenMargin, 16),
+          child: Row(children: [
+            Expanded(
+              flex: 2,
+              child: PressScale(
+                child: OutlinedButton(
+                  onPressed: () => setState(() {
+                    _when = _When.any;
+                    _price = null;
+                  }),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  child: const Text('Limpar'),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 4,
+              child: PressScale(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop((_when, _price)),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  child: Text(n == 1 ? 'Ver 1 evento' : 'Ver $n eventos'),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 }
