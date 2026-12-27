@@ -374,7 +374,7 @@ class _GroupThreadScreenState extends ConsumerState<GroupThreadScreen> {
           ),
         ),
         Expanded(
-          child: ColoredBox(
+            child: ColoredBox(
           color: const Color(0xFFF2F2F2),
           child: thread.loading && thread.messages.isEmpty
               ? const SkeletonChat()
@@ -481,7 +481,7 @@ class _GroupThreadScreenState extends ConsumerState<GroupThreadScreen> {
                 ),
                 ),
           ),
-        ),
+          ),
         ColoredBox(
           color: const Color(0xFFF2F2F2),
           child: ChatTypingLine(typingLine(ref.watch(typingNowProvider('g:${widget.group.id}')))),

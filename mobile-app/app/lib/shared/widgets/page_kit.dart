@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'top_fade.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../hero_icons.dart';
@@ -96,19 +97,24 @@ class LockedTopBar extends StatelessWidget {
           ignoring: show < 1,
           child: Opacity(
             opacity: show,
-            child: Container(
-              height: topInset + 68,
-              padding: EdgeInsets.fromLTRB(AppTheme.screenMargin + 44 + 12, topInset + 12, AppTheme.screenMargin, 12),
-              alignment: Alignment.centerLeft,
-              decoration: const ShapeDecoration(color: Colors.white, shadows: [BoxShadow(color: Color(0x1F171713), blurRadius: 24, offset: Offset(0, 8))], shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(35)))),
-              child: Row(children: [
-                Expanded(
-                  child: Text(title.value ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                ),
-                for (final a in actions?.value ?? const <Widget>[]) ...[const SizedBox(width: 10), a],
-              ]),
-            ),
+            // Reta e branca, com a linha fina por baixo e o esbatido 40 por
+            // cima do que passa por baixo (pedido 2026-12-27; antes cantos 35 e sombra).
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                height: topInset + 68,
+                padding: EdgeInsets.fromLTRB(AppTheme.screenMargin + 44 + 12, topInset + 12, AppTheme.screenMargin, 12),
+                alignment: Alignment.centerLeft,
+                decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: AppTheme.line))),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(title.value ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  ),
+                  for (final a in actions?.value ?? const <Widget>[]) ...[const SizedBox(width: 10), a],
+                ]),
+              ),
+              const TopFade(),
+            ]),
           ),
         );
       },
