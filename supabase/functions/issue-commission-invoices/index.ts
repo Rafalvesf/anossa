@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
 
   const { data: rows } = await admin
     .from("payments")
-    .select("id, status, payer_id, partner_id, provider_payment_id, paid_at, released_at, partner_fee_amount, refunded_amount, bookings(booking_number)")
+    .select("*, bookings(booking_number)")
     .in("status", ["paid", "refunded"])
     .not("paid_at", "is", null)
     .order("paid_at", { ascending: true })
@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
         await record(admin, p.id, "organizer_fee", 1, 0, "skipped");
         out.skipped.push(`${p.id}:organizer_fee`);
       } else {
-        const client = await organizerClient(admin, p.payer_id);
+        const client = await organizerClient(admin, p.payer_id, p);
         await issue(admin, ix, out, p.id, "organizer_fee", 1, commission, client, {
           item: "Taxa de serviço À Nossa!",
           description: `Taxa de serviço da reserva ${booking} (proteção de pagamento)`,
@@ -141,7 +141,7 @@ Deno.serve(async (req) => {
 
     if (creditOrgDue >= 0.01) {
       const seq = retryOrg?.seq ?? docsOf(p.id, "credit_organizer").length + 1;
-      const client = await organizerClient(admin, p.payer_id);
+      const client = await organizerClient(admin, p.payer_id, p);
       await issue(admin, ix, out, p.id, "credit_organizer", seq, round2(creditOrgDue), client, {
         item: "Taxa de serviço À Nossa!",
         description: `Devolução da taxa de serviço da reserva ${booking} (reembolso${refundedShare < 1 ? " parcial" : ""})`,
@@ -175,6 +175,8 @@ type PaymentRow = {
   released_at: string | null;
   partner_fee_amount: number | null;
   refunded_amount: number | null;
+  invoice_nif?: string | null;
+  invoice_nif_choice?: string | null;
   bookings: { booking_number: string } | { booking_number: string }[] | null;
 };
 
@@ -243,7 +245,13 @@ async function record(
 
 // Organizador: NIF e nome opcionais (migração 132, Definições → Dados de
 // faturação); sem NIF → "Consumidor final" (999999990).
-async function organizerClient(admin: Admin, profileId: string | null): Promise<Client> {
+// NIF escolhido ao pagar (271): manda sobre os dados de faturação; «Sem
+// NIF» escolhido sai como consumidor final; sem escolha, como antes.
+async function organizerClient(
+  admin: Admin,
+  profileId: string | null,
+  snap?: { invoice_nif?: string | null; invoice_nif_choice?: string | null },
+): Promise<Client> {
   let name = "Consumidor final";
   let email: string | null = null;
   let nif = "999999990";
@@ -253,6 +261,8 @@ async function organizerClient(admin: Admin, profileId: string | null): Promise<
     const { data: bill } = await admin.from("billing_details").select("nif, name").eq("profile_id", profileId).maybeSingle();
     const b = (bill ?? {}) as { nif?: string | null; name?: string | null };
     if (b.nif && /^[0-9]{9}$/.test(b.nif)) nif = b.nif;
+    if (snap?.invoice_nif_choice === "none") nif = "999999990";
+    else if (snap?.invoice_nif_choice === "nif" && snap.invoice_nif && /^[0-9]{9}$/.test(snap.invoice_nif)) nif = snap.invoice_nif;
     if (b.name?.trim()) name = b.name.trim();
     try {
       const { data } = await admin.auth.admin.getUserById(profileId);

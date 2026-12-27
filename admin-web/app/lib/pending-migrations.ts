@@ -868,6 +868,13 @@ export const MIGRATIONS: PendingMigration[] = [
     what: "Junta ao «Pendentes» a tarefa da faturação: a conta e os segredos do InvoiceXpress (a ligação já existe), os dados da empresa e o que confirmar com o contabilista. Não muda mais nada.",
     check: { kind: "marker", id: "270" },
   },
+  {
+    file: "271_nif_na_fatura_comprovativo.sql",
+    date: "2026-12-27",
+    title: "NIF na fatura e comprovativo",
+    what: "Cada pagamento guarda o NIF escolhido ao pagar (ou «Sem NIF») e a taxa de serviço paga. Quem pagou vê o comprovativo; o restaurante vê quem pagou na app, quanto (sem a taxa) e o NIF, para passar a fatura. A fatura da taxa de serviço passa a usar o NIF escolhido. Corre antes da versão nova da app e das funções create-payment-intent e issue-commission-invoices.",
+    check: { kind: "marker", id: "271" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";

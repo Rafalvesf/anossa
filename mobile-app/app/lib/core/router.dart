@@ -35,6 +35,7 @@ import '../features/auth/screens/start_flow_screen.dart';
 import '../features/bookings/screens/couple_booking_detail_screen.dart' deferred as l4;
 import '../features/bookings/screens/couple_bookings_screen.dart' deferred as l5;
 import '../features/payments/screens/pay_screen.dart' deferred as l6;
+import '../features/payments/screens/receipt_screen.dart' deferred as lreceipt;
 import '../features/partner_payments/screens/partner_payout_setup_screen.dart' deferred as l7;
 import '../features/payments/screens/pay_done_screen.dart';
 import '../features/payments/screens/pay_return_screen.dart' deferred as l8;
@@ -774,6 +775,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => state.extra is PayDoneArgs
             ? PayDoneScreen(args: state.extra as PayDoneArgs)
             : const _LostRoute('/bookings'),
+      ),
+      GoRoute(
+        path: '/comprovativo/:id',
+        builder: (context, state) =>
+            lazyPage([lreceipt.loadLibrary], () => lreceipt.ReceiptScreen(paymentId: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/bookings/detail',

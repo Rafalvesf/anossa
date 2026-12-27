@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/models/models.dart';
 import '../../../core/theme/app_theme.dart';
@@ -17,6 +18,7 @@ import '../../../core/event/event_controller.dart';
 import '../../../shared/money.dart';
 import '../../payments/booking_extras_sheet.dart';
 import '../../../core/payments/payments.dart' show payDay;
+import '../../../core/payments/payment_receipt.dart';
 import '../../../shared/widgets/dispute_card.dart';
 import '../../../core/bookings/hire_privacy.dart';
 
@@ -130,6 +132,15 @@ class CoupleBookingDetailScreen extends ConsumerWidget {
                 _Row('Pago', money(booking.paidAmount)),
                 _Row('Falta pagar', money(booking.remainingAmount), last: true),
                 const FrameNote('Os valores já incluem a taxa de serviço.', top: 10),
+                // Comprovativos dos pagamentos (mockups 28a e 41h).
+                for (final p in ref.watch(myBookingPaymentsProvider(booking.id)).value ?? const <({String id, String type, double amount, DateTime? paidAt})>[]) ...[
+                  const SizedBox(height: 12),
+                  FrameButton44(
+                    'Ver comprovativo${(ref.watch(myBookingPaymentsProvider(booking.id)).value?.length ?? 0) > 1 ? ', ${paymentKindLabel(p.type).toLowerCase()}' : ''}',
+                    outlined: true,
+                    onTap: () => context.push('/comprovativo/${p.id}'),
+                  ),
+                ],
                 // Cancelar (saiu dos cartões das Reservas, que seguem o mockup).
                 if (booking.status == BookingStatus.aceite || booking.status == BookingStatus.confirmado) ...[
                   const SizedBox(height: 12),

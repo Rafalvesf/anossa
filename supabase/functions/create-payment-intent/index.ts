@@ -399,6 +399,10 @@ Deno.serve(async (req) => {
   // substituída pela taxa final (release-partner-funds).
   await admin.from("payments").update({ partner_fee_amount: partnerFeeCents / 100 })
     .eq("id", payment.id).is("released_at", null).then(() => {}, () => {});
+  // A taxa de serviço que quem paga paga (271), para o comprovativo. À
+  // parte: sem a migração 271 a coluna não existe e não estraga o resto.
+  await admin.from("payments").update({ service_fee_amount: applicationFeeCents / 100 })
+    .eq("id", payment.id).then(() => {}, () => {});
 
   const { error: recordError } = await supabase.rpc("record_stripe_checkout_session", {
     p_payment_id: payment.id,
