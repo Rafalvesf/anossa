@@ -1,3 +1,4 @@
+import 'package:copo_dagua_app/shared/widgets/top_fade.dart';
 import 'package:flutter/material.dart';
 import '../../../core/moderation/moderation.dart';
 import '../../../core/chat/chat_attachments.dart';
@@ -204,7 +205,9 @@ class _PartnerChatThreadScreenState
             ),
           ),
           Expanded(
-            child: chat.loading && chat.messages.isEmpty
+            // O esbatido do topo por cima das mensagens (2026-12-27).
+            child: Stack(children: [
+              Positioned.fill(child: chat.loading && chat.messages.isEmpty
                 ? const SkeletonChat()
                 : JumpToLatest(
                     controller: _scrollController,
@@ -251,7 +254,9 @@ class _PartnerChatThreadScreenState
                             ),
                     ).reversed.toList(),
                   ),
-                  ),
+                  )),
+              const Positioned(top: 0, left: 0, right: 0, child: TopFade()),
+            ]),
           ),
           ColoredBox(
             color: const Color(0xFFF2F2F2),

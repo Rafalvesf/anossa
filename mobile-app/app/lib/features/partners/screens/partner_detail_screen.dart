@@ -1,3 +1,4 @@
+import 'package:copo_dagua_app/shared/widgets/top_fade.dart';
 import '../../../shared/widgets/opening_hours.dart' show OpeningHoursSection, OpeningHoursInline;
 import 'dart:math' as math;
 import 'package:copo_dagua_app/shared/hero_icons.dart';
@@ -1477,7 +1478,8 @@ class _PartnerHero extends StatelessWidget {
     required this.onFavorite,
   });
 
-  static const double _bottomRadius = 40;
+  // Reta ao prender-se (pedido 2026-12-27; antes cantos 40).
+  static const double _bottomRadius = 0;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -1497,7 +1499,8 @@ class _PartnerHero extends StatelessWidget {
           final corners = BorderRadius.vertical(bottom: Radius.circular(radius));
           final fallback = AppTheme.ink;
 
-          return SizedBox(
+          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
             height: h,
             child: Stack(children: [
               // A foto não apanha toques: arrastar nela faz scroll à página.
@@ -1505,8 +1508,7 @@ class _PartnerHero extends StatelessWidget {
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: corners,
-                      boxShadow: collapsed ? const [BoxShadow(color: Color(0x1F171713), blurRadius: 24, offset: Offset(0, 8))] : null,
+                      border: collapsed ? const Border(bottom: BorderSide(color: AppTheme.line)) : null,
                     ),
                     child: ClipRRect(
                       borderRadius: corners,
@@ -1638,7 +1640,10 @@ class _PartnerHero extends StatelessWidget {
                 ]),
               ),
             ]),
-          );
+          ),
+            // Presa: o esbatido por cima do que passa por baixo (2026-12-27).
+            if (collapsed) const TopFade(),
+          ]);
         },
       );
 }

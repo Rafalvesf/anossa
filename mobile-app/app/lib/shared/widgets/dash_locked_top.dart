@@ -1,6 +1,7 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'top_fade.dart';
 
 import '../../core/event/date_format_pt.dart';
 import '../../core/theme/app_theme.dart';
@@ -229,8 +230,11 @@ class DashLockedTop extends StatelessWidget {
                     ),
                   ),
                 ),
-              ] else
+              ] else ...[
                 const Divider(height: 1, thickness: 1, color: AppTheme.line),
+                // Também sem abas, o esbatido por baixo (2026-12-27).
+                const TopFade(),
+              ],
             ]),
           ),
         );
