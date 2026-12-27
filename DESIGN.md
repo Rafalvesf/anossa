@@ -429,6 +429,10 @@ conteúdo, a frase **19** e o botão **64** com a seta (texto 19, círculo 46).
   patrocinado), na **foto grande patrocinada** (B) e nas **caixas verdes de
   destaque** (`HeroGreenCard`) — **nunca no texto** por baixo, que continua
   sem caixa. Manda sobre o «sem sombra» dos cartões com foto do §4 e §6.2.
+  **A sombra nunca fica cortada** (pedido 2026-12-27, mockup 16b): as filas que
+  deslizam (fotos do perfil, carrosséis, «Para ti») vão de borda a borda do ecrã,
+  com a margem 20 por dentro e espaço em cima (16) e em baixo para a sombra se
+  desvanecer; nunca um corte reto ao lado, em cima ou em baixo da foto.
 - **Uma só sombra** para cartões em destaque (cartões de evento/parceiro,
   cartão do parceiro, resumos): `0 6 18 rgba(23,23,19,0.06)` —
   `BoxShadow(color: Color(0x0F171713), blurRadius: 18, offset: Offset(0, 6))`
