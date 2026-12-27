@@ -861,6 +861,14 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "266",
     check: { kind: "marker", id: "267" },
   },
+  {
+    file: "268_pagar_60_dias_antes_libertar_2_depois.sql",
+    date: "2026-12-27",
+    title: "Restaurantes pagam a partir de 60 dias antes; parceiro recebe 2 dias depois",
+    what: "A Stripe só guarda o dinheiro 90 dias. O restante e o pagamento único passam para o parceiro 2 dias depois do evento (antes 3). Nos restaurantes, o pagamento só abre 60 dias antes do jantar e, nesse dia, quem paga recebe «Já podes pagar» (só nas reservas feitas antes). Corre junto com a versão nova da app e da função create-payment-intent.",
+    after: "267",
+    check: { kind: "marker", id: "268" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";

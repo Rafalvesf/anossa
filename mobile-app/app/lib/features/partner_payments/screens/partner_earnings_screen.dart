@@ -118,13 +118,13 @@ class EarningPayment {
   bool get received => paid && released;
   DateTime get when => paidAt ?? dueAt ?? createdAt;
 
-  /// Quando chega: o sinal 48 h depois de pago, o resto 3 dias depois do
+  /// Quando chega: o sinal 48 h depois de pago, o resto 2 dias depois do
   /// evento (migrações 119 e 124).
   DateTime? get releaseAt => !held || onRequest
       ? null
       : type == 'deposit'
           ? paidAt?.add(const Duration(hours: 48))
-          : eventDate?.add(const Duration(days: 3));
+          : eventDate?.add(const Duration(days: 2));
 
   String get typeLabel => switch (type) {
         'deposit' when amount + 0.009 >= bookingTotal => 'Pago por inteiro',

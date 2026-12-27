@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/models.dart' show restaurantPayOpensAt;
 import '../supabase/supabase_config.dart';
 
 const _months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -100,6 +101,10 @@ class EventTable {
       !paid && open && ((eachChooses && !chose) || (eachPays && (myPayment == null ? !eachChooses : myPayment!['status'] == 'pending')));
 
   double? get myAmount => (myPayment?['amount'] as num?)?.toDouble() ?? (myChoice?['amount'] as num?)?.toDouble() ?? shareAmount;
+
+  /// O pagamento abre 60 dias antes do jantar (migração 268).
+  DateTime? get paymentOpensAt => restaurantPayOpensAt(eventDate);
+  bool get paymentOpen => paymentOpensAt == null || !DateTime.now().isBefore(paymentOpensAt!);
 
   factory EventTable.fromJson(Map<String, dynamic> j) => EventTable(
         bookingId: j['booking_id'] as String,
