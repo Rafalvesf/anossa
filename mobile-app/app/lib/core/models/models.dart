@@ -1404,7 +1404,7 @@ class ItemIngredient {
 
 /// Custo e margem (mockup 42c). A margem é sem IVA:
 /// (preço sem IVA − custo) ÷ preço sem IVA; o preço sugerido para uma
-/// margem arredonda aos 0,50 € e já leva o IVA.
+/// margem arredonda aos 0,50 € mais perto e já leva o IVA.
 class MarginMath {
   static double net(double price, double vatRate) => price / (1 + vatRate / 100);
 
@@ -1416,12 +1416,13 @@ class MarginMath {
 
   static double gain(double price, double vatRate, double cost) => net(price, vatRate) - cost;
 
-  /// Preço com IVA, aos 0,50 €, para chegar a [targetMargin] % de margem.
+  /// Preço com IVA, arredondado aos 0,50 € mais perto, para chegar a
+  /// [targetMargin] % de margem.
   static double suggestedPrice(double cost, double vatRate, double targetMargin) {
     if (targetMargin >= 100) return 0;
     final netPrice = cost / (1 - targetMargin / 100);
     final gross = netPrice * (1 + vatRate / 100);
-    return (gross * 2).ceil() / 2;
+    return (gross * 2).round() / 2;
   }
 
   /// O que custa um ingrediente numa dose.

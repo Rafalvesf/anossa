@@ -3,9 +3,9 @@ import 'package:copo_dagua_app/core/models/models.dart';
 
 void main() {
   group('Margem sem IVA (42c)', () {
-    test('Menu Tasca: 18 € com 13 % de IVA e 4,54 € de custo dá 72 %', () {
+    test('Menu Tasca: 18 € com 13 % de IVA e 4,54 € de custo dá 71 %', () {
       final m = MarginMath.margin(18, 13, 4.54)!;
-      expect(m.round(), 72);
+      expect(m.round(), 71);
       expect(MarginMath.gain(18, 13, 4.54), closeTo(11.39, 0.01));
     });
 
