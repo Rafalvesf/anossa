@@ -1115,6 +1115,17 @@ final partnerExtraLayoutProvider = FutureProvider<ExtraLayout>((ref) async {
   return ExtraLayout(extras: extras, groups: groups, placements: placements);
 });
 
+/// A região do IVA do próprio restaurante (Continente, Madeira ou Açores),
+/// pelo código postal.
+final partnerVatRegionProvider = FutureProvider<String>((ref) async {
+  try {
+    final row = await supabase.from('partner_profiles').select('postal_code, region').eq('id', _partnerId(ref)).maybeSingle();
+    return vatRegionOf(postalCode: row?['postal_code'] as String?, region: row?['region'] as String?);
+  } catch (_) {
+    return 'continente';
+  }
+});
+
 /// Cria ou muda um menu com os campos do 269 (grupos e IVA). Devolve o id.
 Future<String> saveMenu({
   String? id,
@@ -1169,6 +1180,7 @@ Future<String> saveExtra({
   required String legacySection,
   String? imageUrl,
   double vatRate = 13,
+  bool fullVat = false,
   int position = 0,
   List<String> details = const [],
   String priceUnit = 'total',
@@ -1180,6 +1192,7 @@ Future<String> saveExtra({
     'section': legacySection,
     'image_url': imageUrl,
     'vat_rate': vatRate,
+    'full_vat': fullVat,
     'updated_at': DateTime.now().toIso8601String(),
   };
   if (id != null) {

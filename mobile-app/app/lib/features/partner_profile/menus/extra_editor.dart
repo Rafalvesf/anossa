@@ -38,6 +38,7 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
   late final _name = TextEditingController(text: _e?.name ?? '');
   late final _price = TextEditingController(text: _e == null ? '' : eurosField(_e!.price));
   late String? _image = _e?.imageUrl;
+  late bool _fullVat = _e?.fullVat ?? false;
   List<ExtraPlacement> _places = [];
   List<PackageLink> _inc = [];
   List<PackageLink> _grp = [];
@@ -97,8 +98,11 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
     return names.length == 1 ? names.first : '${names.length} menus';
   }
 
-  /// O IVA vai pela secção (bebidas 23 %, o resto 13 %) e muda com ela.
-  double get _vat => ref.read(partnerExtraLayoutProvider).value?.vatForPlacements(_places) ?? _e?.vatRate ?? 13;
+  bool get _isDrink => ref.read(partnerExtraLayoutProvider).value?.inDrinks(_places) ?? false;
+
+  /// O IVA (só para a margem): a taxa normal nas bebidas com álcool e nos
+  /// refrigerantes, a intermédia no resto; a região sai do código postal.
+  double get _vat => restaurantVat(ref.read(partnerVatRegionProvider).value ?? 'continente', full: _isDrink && _fullVat);
 
   Future<void> _pickSection() async {
     final r = await showSectionPicker(context, selected: _places);
@@ -193,7 +197,8 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
         price: price,
         legacySection: layout.legacySection(_places),
         imageUrl: _image,
-        vatRate: layout.vatForPlacements(_places),
+        vatRate: _vat,
+        fullVat: layout.inDrinks(_places) && _fullVat,
         position: _e?.position ?? layout.extras.length,
       );
       await setExtraPlacements(id, [for (final p in _places) ExtraPlacement(extraId: id, base: p.base, groupId: p.groupId)]);
@@ -220,6 +225,7 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final layout = ref.watch(partnerExtraLayoutProvider).value;
+    final region = ref.watch(partnerVatRegionProvider).value ?? 'continente';
     final packages = ref.watch(partnerPricingProvider).value?.packages ?? const <ServicePackage>[];
     final price = parseEuros(_price.text);
     const red = Color(0xFFC8553D);
@@ -268,6 +274,29 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
             ),
             const SizedBox(height: 18),
             ChoiceRow(title: 'Secção', value: sectionValue, topLine: true, onTap: _pickSection),
+            // Só nas Bebidas (pedido 2026-12-27, mockup 44): o IVA da margem.
+            if (layout?.inDrinks(_places) ?? false)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.line))),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Tem álcool ou é refrigerante?', style: kMenuName),
+                      Text(
+                          'IVA a ${restaurantVat(region, full: true).round()} %; o resto das bebidas fica a ${restaurantVat(region).round()} %. Só conta para a tua margem.',
+                          style: kMenuMeta),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                  Switch(
+                    value: _fullVat,
+                    onChanged: (v) => setState(() => _fullVat = v),
+                    activeTrackColor: AppTheme.action,
+                    activeThumbColor: Colors.white,
+                  ),
+                ]),
+              ),
             if (_tried && _places.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 6),

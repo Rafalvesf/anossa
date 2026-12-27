@@ -28,8 +28,16 @@ void main() {
     expect(bebidas.parts.single.$2.single.id, 'vinho');
     expect(layout.sections(hideEmpty: true).map((x) => x.label), isNot(contains('Sobremesas')));
     expect(layout.sectionLabelOf('vinho'), 'Bebidas › Vinhos');
-    expect(layout.vatForPlacements(layout.placementsOf('vinho')), 23);
-    expect(layout.vatForPlacements(layout.placementsOf('tabua')), 13);
+    expect(layout.inDrinks(layout.placementsOf('vinho')), isTrue);
+    expect(layout.inDrinks(layout.placementsOf('tabua')), isFalse);
+    expect(restaurantVat('continente'), 13);
+    expect(restaurantVat('continente', full: true), 23);
+    expect(restaurantVat('madeira', full: true), 22);
+    expect(restaurantVat('acores'), 9);
+    expect(vatRegionOf(postalCode: '9000-123'), 'madeira');
+    expect(vatRegionOf(postalCode: '9500-001'), 'acores');
+    expect(vatRegionOf(postalCode: '1100-001'), 'continente');
+    expect(vatRegionOf(region: 'Região Autónoma dos Açores'), 'acores');
     expect(layout.legacySection(layout.placementsOf('vinho')), 'drinks');
     expect(layout.legacySection(layout.placementsOf('tabua')), 'other');
   });

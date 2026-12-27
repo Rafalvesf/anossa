@@ -1277,6 +1277,9 @@ class ServiceExtra {
   final DateTime? archivedAt;
   final double vatRate;
 
+  /// 269: bebida com álcool ou refrigerante (IVA na taxa normal).
+  final bool fullVat;
+
   const ServiceExtra({
     required this.id,
     required this.partnerId,
@@ -1290,6 +1293,7 @@ class ServiceExtra {
     this.imageUrl,
     this.archivedAt,
     this.vatRate = 13,
+    this.fullVat = false,
   });
 
   bool get archived => archivedAt != null;
@@ -1309,6 +1313,7 @@ class ServiceExtra {
         imageUrl: (row['image_url'] as String?)?.trim().isEmpty == true ? null : row['image_url'] as String?,
         archivedAt: DateTime.tryParse('${row['archived_at'] ?? ''}'),
         vatRate: (row['vat_rate'] as num?)?.toDouble() ?? 13,
+        fullVat: row['full_vat'] as bool? ?? false,
       );
 }
 
@@ -1466,8 +1471,30 @@ const kExtraSections = <(String, String)>[
 
 const Object _keep = Object();
 
-/// IVA por omissão de cada secção fixa (269): comida 13 %, bebidas 23 %.
-double defaultVatFor(String section) => section == 'drinks' ? 23 : 13;
+/// IVA na restauração (269): a taxa intermédia na comida e nas bebidas
+/// (café, água, sumos), a normal só nas bebidas com álcool e refrigerantes.
+/// [region]: 'continente', 'madeira' ou 'acores'.
+double restaurantVat(String region, {bool full = false}) => switch (region) {
+      'madeira' => full ? 22 : 12,
+      'acores' => full ? 16 : 9,
+      _ => full ? 23 : 13,
+    };
+
+/// A região do IVA pelo código postal (Madeira 9000–9499, Açores 9500–9999)
+/// ou, sem ele, pelo nome da região.
+String vatRegionOf({String? postalCode, String? region}) {
+  final m = RegExp(r'^\s*(\d{4})').firstMatch(postalCode ?? '');
+  if (m != null) {
+    final n = int.parse(m.group(1)!);
+    if (n >= 9000 && n < 9500) return 'madeira';
+    if (n >= 9500 && n <= 9999) return 'acores';
+    return 'continente';
+  }
+  final r = (region ?? '').toLowerCase();
+  if (r.contains('madeira')) return 'madeira';
+  if (r.contains('açores') || r.contains('acores') || r.contains('azores')) return 'acores';
+  return 'continente';
+}
 
 /// Sufixo do preço conforme a unidade (188).
 String priceUnitSuffix(String unit) => switch (unit) {

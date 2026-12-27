@@ -58,13 +58,13 @@ class ExtraLayout {
     return ps.map(placementLabel).join(', ');
   }
 
-  /// O IVA que a secção pede (bebidas 23 %, o resto 13 %).
-  double vatForPlacements(List<ExtraPlacement> ps) {
+  /// Está nas Bebidas (a secção toda ou uma parte)? Só aí se pergunta se
+  /// tem álcool ou é refrigerante (IVA na taxa normal).
+  bool inDrinks(List<ExtraPlacement> ps) {
     for (final p in ps) {
-      final base = p.base ?? group(p.groupId)?.base;
-      if (base == 'drinks') return 23;
+      if ((p.base ?? group(p.groupId)?.base) == 'drinks') return true;
     }
-    return 13;
+    return false;
   }
 
   /// A coluna `section` antiga (258), para quem ainda a lê: a primeira

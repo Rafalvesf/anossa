@@ -108,6 +108,10 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
 
   double get _priceValue => parseEuros(_price.text) ?? 0;
 
+  /// O IVA da comida na região do restaurante (13 % no Continente, 12 % na
+  /// Madeira, 9 % nos Açores), só para a margem.
+  double get _vat => restaurantVat(ref.read(partnerVatRegionProvider).value ?? 'continente');
+
   Future<void> _editIncludes({required bool excludes}) async {
     final layout = await ref.read(partnerExtraLayoutProvider.future);
     if (!mounted) return;
@@ -180,7 +184,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
         itemName: _menuLabel(),
         isExtra: false,
         price: _priceValue,
-        vatRate: _pkg?.vatRate ?? 13,
+        vatRate: _vat,
         lines: _cost,
         targetMargin: _target,
         ingredients: ingredients,
@@ -261,7 +265,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
         isGroup: _isGroup,
         groupOnly: _groupOnly,
         groupPrice: parseEuros(_groupPrice.text),
-        vatRate: _pkg?.vatRate ?? 13,
+        vatRate: _vat,
         position: _pkg?.position ?? widget.position,
       );
       await setPackageLinks(id, 'includes', _incLinks);
@@ -294,6 +298,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final layout = ref.watch(partnerExtraLayoutProvider).value;
+    ref.watch(partnerVatRegionProvider);
     final threshold = ref.watch(partnerGroupThresholdProvider).value ?? 9;
     const red = Color(0xFFC8553D);
     final price = _priceValue;
@@ -458,7 +463,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
               const SizedBox(height: 16),
               ChoiceRow(
                 title: 'Custo (só tu vês)',
-                value: costSummary(_cost, price, _pkg?.vatRate ?? 13),
+                value: costSummary(_cost, price, _vat),
                 topLine: true,
                 onTap: _editCost,
               ),

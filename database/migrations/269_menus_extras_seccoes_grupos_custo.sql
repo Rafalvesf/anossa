@@ -11,8 +11,11 @@
 --     a partir de», 9 por omissão). Cada menu pode ser «Menu de grupo»
 --     (`is_group`), «Só para grupos» (`group_only`) e ter um preço para
 --     grupos (`group_price`, vazio = o de sempre). O `choose_menus` usa-o.
---   * IVA por menu e extra (`vat_rate`: 13 % comida, 23 % bebidas; o
---     restaurante muda), para a margem sem IVA.
+--   * IVA por menu e extra (`vat_rate`), para a margem sem IVA: a taxa
+--     intermédia (13 % no Continente, 12 % na Madeira, 9 % nos Açores) e a
+--     normal (23 / 22 / 16 %) só nas bebidas com álcool e refrigerantes
+--     (`full_vat`, «Tem álcool ou é refrigerante?» no extra). A região sai
+--     do código postal do restaurante; a app grava a taxa ao guardar.
 --   * Secções criadas e partes (`partner_extra_groups`): Entradas, Bebidas
 --     e Sobremesas ficam sempre; «Outros» passa a uma secção criada com o
 --     mesmo nome. Um extra pode estar em várias secções ou partes
@@ -48,7 +51,7 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.partner_service_packages add constraint partner_service_packages_vat_check
-    check (vat_rate in (0, 6, 13, 23));
+    check (vat_rate in (0, 4, 5, 6, 9, 12, 13, 16, 22, 23));
 exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.partner_service_packages add constraint partner_service_packages_group_only_check
@@ -58,12 +61,12 @@ exception when duplicate_object then null; end $$;
 -- ---------- extras ----------
 alter table public.partner_service_extras
   add column if not exists archived_at timestamptz,
-  add column if not exists vat_rate numeric(4,2) not null default 13;
+  add column if not exists vat_rate numeric(4,2) not null default 13,
+  add column if not exists full_vat boolean not null default false;
 do $$ begin
   alter table public.partner_service_extras add constraint partner_service_extras_vat_check
-    check (vat_rate in (0, 6, 13, 23));
+    check (vat_rate in (0, 4, 5, 6, 9, 12, 13, 16, 22, 23));
 exception when duplicate_object then null; end $$;
-update public.partner_service_extras set vat_rate = 23 where section = 'drinks' and vat_rate = 13;
 
 -- ---------- secções criadas e partes ----------
 create table if not exists public.partner_extra_groups (
