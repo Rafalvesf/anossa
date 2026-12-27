@@ -29,7 +29,10 @@ antigos ainda falam de pílulas e círculos pretos).
   **Sobre uma foto** (regra do Rafael, 2026-12-26, mockups dos painéis): o ícone
   branco 24 num **quadrado 36 verde `#4C7758` a 75 %**, cantos 6, sem sombra
   (`V2RoundButton(onPhoto: true)`), em toda a app e na web.
-- **Cantos:** fotos e etiquetas **retas** (0); botões, pesquisa, filtros e
+- **Cantos:** fotos com **cantos 6** e a sombra suave (regra do Rafael,
+  2026-12-27: cartões, quadrados das listas, fila de fotos dos perfis, logótipos
+  quadrados e capas pequenas; as capas a toda a largura e a grelha de fotos do
+  perfil ficam retas); etiquetas **retas** (0); botões, pesquisa, filtros e
   pílulas com **cantos 6** (ligeira curva). Os cartões com foto já não têm
   moldura nem caixa: foto reta, o texto alinhado com ela por baixo.
 - **Pesquisa:** cinzenta `#F2F2F2`, **sem linha**, cantos 6, altura 48.
