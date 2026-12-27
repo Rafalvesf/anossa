@@ -459,6 +459,238 @@ $$;
 
 grant execute on function public.choose_menus(uuid, jsonb, uuid[]) to authenticated;
 
+-- ---------------------------------------------------------------------------
+-- Os menus e extras apagados (arquivados) já não contam: o limite passa a 10
+-- menus vivos (o 08 deixa juntar mais de 3), o perfil completo conta só os
+-- vivos, e não se reserva um menu nem um extra apagado.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.enforce_partner_package_limit()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if (select count(*) from public.partner_service_packages where partner_id = new.partner_id and archived_at is null) >= 10 then
+    raise exception 'Um parceiro pode ter no máximo 10 menus';
+  end if;
+  return new;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.partner_profile_requirements_met(p_partner_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_profile record; v_category_count int; v_image_count int; v_package_count int; v_tax_id text;
+begin
+  select * into v_profile from public.partner_profiles where id = p_partner_id;
+  if v_profile is null then return false; end if;
+  select count(*) into v_category_count from public.partner_profile_categories where partner_id = p_partner_id;
+  select count(*) into v_image_count from public.partner_portfolio_items where partner_id = p_partner_id and media_type = 'image';
+  select count(*) into v_package_count from public.partner_service_packages where partner_id = p_partner_id and archived_at is null;
+  select tax_id into v_tax_id from public.partner_verification where partner_id = p_partner_id;
+  return v_profile.business_name <> ''
+    and length(v_profile.description) >= 50
+    and v_category_count >= 1
+    and v_image_count >= 3
+    and (v_profile.nationwide or array_length(v_profile.service_areas, 1) is not null)
+    and v_tax_id is not null and v_tax_id <> ''
+    and v_profile.cover_photo_url is not null and v_profile.cover_photo_url <> ''
+    and (v_profile.pricing_mode = 'quote_only' or v_package_count >= 1)
+    and coalesce(v_profile.stripe_charges_enabled, false);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.submit_partner_profile_for_review()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_profile record; v_category_count int; v_image_count int; v_package_count int; v_tax_id text;
+  v_missing text[] := '{}';
+begin
+  if auth.uid() is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  select * into v_profile from public.partner_profiles where id = auth.uid() for update;
+  if v_profile is null then raise exception 'not_found' using errcode = 'P0002'; end if;
+  if v_profile.status not in ('draft', 'rejected', 'changes_required') then
+    raise exception 'invalid_state' using errcode = 'P0001';
+  end if;
+  select count(*) into v_category_count from public.partner_profile_categories where partner_id = auth.uid();
+  select count(*) into v_image_count from public.partner_portfolio_items where partner_id = auth.uid() and media_type = 'image';
+  select count(*) into v_package_count from public.partner_service_packages where partner_id = auth.uid() and archived_at is null;
+  select tax_id into v_tax_id from public.partner_verification where partner_id = auth.uid();
+  if v_profile.business_name = '' then v_missing := array_append(v_missing, 'business_name'); end if;
+  if length(v_profile.description) < 50 then v_missing := array_append(v_missing, 'description'); end if;
+  if v_category_count < 1 then v_missing := array_append(v_missing, 'categories'); end if;
+  if v_image_count < 3 then v_missing := array_append(v_missing, 'portfolio'); end if;
+  if not v_profile.nationwide and array_length(v_profile.service_areas, 1) is null then
+    v_missing := array_append(v_missing, 'service_areas');
+  end if;
+  if v_tax_id is null or v_tax_id = '' then v_missing := array_append(v_missing, 'tax_id'); end if;
+  if v_profile.cover_photo_url is null or v_profile.cover_photo_url = '' then
+    v_missing := array_append(v_missing, 'logo');
+  end if;
+  if v_profile.pricing_mode = 'packages' and v_package_count < 1 then
+    v_missing := array_append(v_missing, 'services');
+  end if;
+  if not coalesce(v_profile.stripe_charges_enabled, false) then
+    v_missing := array_append(v_missing, 'payments');
+  end if;
+  if array_length(v_missing, 1) is not null then
+    raise exception 'incomplete_profile' using errcode = 'P0005', detail = array_to_string(v_missing, ',');
+  end if;
+  update public.partner_profiles
+  set status = 'pending_review', submitted_at = now(), rejection_reason = null
+  where id = auth.uid();
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.request_package(p_partner_id uuid, p_wedding_id uuid, p_package_id uuid, p_extra_ids uuid[], p_people integer, p_event_date date, p_message text, p_payer_mode text DEFAULT 'organizer'::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_quote_id uuid;
+  v_min_days integer;
+  v_pkg public.partner_service_packages%rowtype;
+  v_people integer;
+  v_extras jsonb;
+  v_total numeric(12,2);
+  v_extras_total numeric(12,2);
+begin
+  if auth.uid() is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  if not public.wedding_can(p_wedding_id, 'conversas'::text) then raise exception 'forbidden' using errcode = '42501'; end if;
+  if coalesce(p_payer_mode, 'organizer') not in ('organizer', 'each') then raise exception 'validation_error' using errcode = '22023'; end if;
+  if not public.is_partner_profile_visible(p_partner_id) then raise exception 'not_found' using errcode = 'P0002'; end if;
+  if public.partner_blocked_by_secret(p_wedding_id, p_partner_id) then
+    raise exception 'partner_unavailable' using errcode = 'P0010';
+  end if;
+
+  select * into v_pkg from public.partner_service_packages where id = p_package_id and partner_id = p_partner_id and archived_at is null;
+  if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
+
+  if exists (
+    select 1 from public.quote_requests q
+    where q.wedding_id = p_wedding_id and q.partner_id = p_partner_id
+      and q.status in ('pending', 'viewed', 'proposal_sent')
+  ) or exists (
+    select 1 from public.bookings b
+    where b.wedding_id = p_wedding_id and b.partner_id = p_partner_id
+      and b.status in ('awaiting_deposit', 'confirmed', 'completed')
+  ) then
+    raise exception 'quote_already_requested' using errcode = 'P0009';
+  end if;
+
+  select booking_min_days_before_event into v_min_days from public.platform_settings where id = 1;
+  if p_event_date is not null and p_event_date < (current_date + (v_min_days || ' days')::interval) then
+    raise exception 'too_late' using errcode = 'P0003';
+  end if;
+
+  v_people := greatest(coalesce(p_people, 1), 1);
+  if v_pkg.min_people is not null and v_people < v_pkg.min_people then
+    raise exception 'too_few_people' using errcode = '22023';
+  end if;
+  if v_pkg.max_people is not null and v_people > v_pkg.max_people then
+    raise exception 'too_many_people' using errcode = '22023';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', e.id, 'name', e.name, 'details', to_jsonb(e.details),
+           'price', e.price, 'price_unit', e.price_unit) order by e.position, e.name), '[]'::jsonb),
+         coalesce(sum(case e.price_unit when 'person' then e.price * v_people else e.price end), 0)
+    into v_extras, v_extras_total
+  from public.partner_service_extras e
+  where e.partner_id = p_partner_id
+    and e.archived_at is null
+    and e.id = any(coalesce(p_extra_ids, '{}'))
+    and (cardinality(e.package_ids) = 0 or p_package_id = any(e.package_ids));
+
+  v_total := case v_pkg.price_unit when 'person' then v_pkg.price * v_people else v_pkg.price end + v_extras_total;
+
+  insert into public.quote_requests (
+    couple_id, wedding_id, partner_id, event_date, message,
+    package_id, package_snapshot, extras_snapshot, people, total_amount,
+    choice_mode, payer_mode
+  ) values (
+    auth.uid(), p_wedding_id, p_partner_id, p_event_date, nullif(trim(coalesce(p_message, '')), ''),
+    p_package_id,
+    jsonb_build_object(
+      'id', v_pkg.id, 'name', v_pkg.name, 'description', v_pkg.description,
+      'price', v_pkg.price, 'price_unit', v_pkg.price_unit,
+      'is_starting_price', v_pkg.is_starting_price,
+      'includes', to_jsonb(v_pkg.includes), 'excludes', v_pkg.excludes
+    ),
+    v_extras, v_people,
+    case when v_pkg.is_starting_price then null else v_total end,
+    'same', coalesce(p_payer_mode, 'organizer')
+  )
+  returning id into v_quote_id;
+
+  return v_quote_id;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.request_table(p_partner_id uuid, p_wedding_id uuid, p_people integer, p_event_date date, p_message text, p_payer_mode text DEFAULT 'organizer'::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_quote_id uuid;
+  v_min_days integer;
+begin
+  if auth.uid() is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  if not public.wedding_can(p_wedding_id, 'conversas'::text) then raise exception 'forbidden' using errcode = '42501'; end if;
+  if coalesce(p_payer_mode, 'organizer') not in ('organizer', 'each') then raise exception 'validation_error' using errcode = '22023'; end if;
+  if not public.is_partner_profile_visible(p_partner_id) then raise exception 'not_found' using errcode = 'P0002'; end if;
+  if public.partner_blocked_by_secret(p_wedding_id, p_partner_id) then
+    raise exception 'partner_unavailable' using errcode = 'P0010';
+  end if;
+  -- Só parceiros com carta (menus por pessoa).
+  if not exists (
+    select 1 from public.partner_service_packages
+    where partner_id = p_partner_id and price_unit = 'person' and not is_starting_price and archived_at is null
+  ) then
+    raise exception 'no_menus' using errcode = 'P0002';
+  end if;
+
+  if exists (
+    select 1 from public.quote_requests q
+    where q.wedding_id = p_wedding_id and q.partner_id = p_partner_id
+      and q.status in ('pending', 'viewed', 'proposal_sent')
+  ) or exists (
+    select 1 from public.bookings b
+    where b.wedding_id = p_wedding_id and b.partner_id = p_partner_id
+      and b.status in ('awaiting_deposit', 'confirmed', 'completed')
+  ) then
+    raise exception 'quote_already_requested' using errcode = 'P0009';
+  end if;
+
+  select booking_min_days_before_event into v_min_days from public.platform_settings where id = 1;
+  if p_event_date is not null and p_event_date < (current_date + (v_min_days || ' days')::interval) then
+    raise exception 'too_late' using errcode = 'P0003';
+  end if;
+
+  insert into public.quote_requests (
+    couple_id, wedding_id, partner_id, event_date, message, people, choice_mode, payer_mode
+  ) values (
+    auth.uid(), p_wedding_id, p_partner_id, p_event_date, nullif(trim(coalesce(p_message, '')), ''),
+    greatest(coalesce(p_people, 1), 1), 'each', coalesce(p_payer_mode, 'organizer')
+  )
+  returning id into v_quote_id;
+
+  return v_quote_id;
+end;
+$function$;
+
 insert into public.applied_migrations (id) values ('269') on conflict do nothing;
 
 commit;

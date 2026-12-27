@@ -9,6 +9,8 @@ import '../auth/auth_controller.dart';
 import '../home/home_providers.dart' show mapRealBookingStatus, partnerFeeConfigProvider;
 import '../payments/fee_config.dart' show FeeConfig;
 import '../models/models.dart';
+import 'extra_layout.dart';
+export 'extra_layout.dart';
 import '../supabase/supabase_config.dart';
 import '../payments/refunds.dart';
 import 'package:copo_dagua_app/core/media/image_upload.dart';
@@ -1101,4 +1103,136 @@ Future<void> saveItemTarget({String? packageId, String? extraId, required double
     'extra_id': extraId,
     'target_margin': margin,
   });
+}
+
+// ---------- 269: gravar os menus e os extras com tudo ----------
+
+/// O mapa dos extras do próprio restaurante (secções, partes e onde está cada um).
+final partnerExtraLayoutProvider = FutureProvider<ExtraLayout>((ref) async {
+  final extras = await ref.watch(partnerOwnExtrasProvider.future);
+  final groups = await ref.watch(partnerExtraGroupsProvider.future);
+  final placements = await ref.watch(partnerExtraPlacementsProvider.future);
+  return ExtraLayout(extras: extras, groups: groups, placements: placements);
+});
+
+/// Cria ou muda um menu com os campos do 269 (grupos e IVA). Devolve o id.
+Future<String> saveMenu({
+  String? id,
+  required String name,
+  required double price,
+  required String priceUnit,
+  required List<String> includes,
+  String? excludes,
+  String? imageUrl,
+  bool isGroup = false,
+  bool groupOnly = false,
+  double? groupPrice,
+  double vatRate = 13,
+  int position = 0,
+}) async {
+  final data = <String, dynamic>{
+    'name': name,
+    'price': price,
+    'price_unit': priceUnit,
+    'includes': includes,
+    'excludes': excludes,
+    'image_url': imageUrl,
+    'is_group': isGroup,
+    'group_only': isGroup && groupOnly,
+    'group_price': isGroup ? groupPrice : null,
+    'vat_rate': vatRate,
+    'updated_at': DateTime.now().toIso8601String(),
+  };
+  if (id != null) {
+    await supabase.from('partner_service_packages').update(data).eq('id', id);
+    return id;
+  }
+  final row = await supabase
+      .from('partner_service_packages')
+      .insert({
+        ...data,
+        'partner_id': supabase.auth.currentUser!.id,
+        'description': '',
+        'is_starting_price': false,
+        'position': position,
+      })
+      .select('id')
+      .single();
+  return row['id'] as String;
+}
+
+/// Cria ou muda um extra com os campos do 269. Devolve o id.
+Future<String> saveExtra({
+  String? id,
+  required String name,
+  required double price,
+  required String legacySection,
+  String? imageUrl,
+  double vatRate = 13,
+  int position = 0,
+  List<String> details = const [],
+  String priceUnit = 'total',
+  List<String> packageIds = const [],
+}) async {
+  final data = <String, dynamic>{
+    'name': name,
+    'price': price,
+    'section': legacySection,
+    'image_url': imageUrl,
+    'vat_rate': vatRate,
+    'updated_at': DateTime.now().toIso8601String(),
+  };
+  if (id != null) {
+    await supabase.from('partner_service_extras').update(data).eq('id', id);
+    return id;
+  }
+  final row = await supabase
+      .from('partner_service_extras')
+      .insert({
+        ...data,
+        'partner_id': supabase.auth.currentUser!.id,
+        'position': position,
+        'details': details,
+        'price_unit': priceUnit,
+        'package_ids': packageIds,
+      })
+      .select('id')
+      .single();
+  return row['id'] as String;
+}
+
+/// Os menus onde um extra vem incluído ([relation] 'includes') ou incluído
+/// só nos grupos ('group_includes'), com quanto vem (44b, 44c).
+Future<void> setExtraLinks(String extraId, String relation, List<PackageLink> links) async {
+  await supabase.from('partner_package_extra_links').delete().eq('extra_id', extraId).eq('relation', relation);
+  if (links.isEmpty) return;
+  await supabase.from('partner_package_extra_links').insert([
+    for (final l in links)
+      {
+        'package_id': l.packageId,
+        'relation': relation,
+        'extra_id': extraId,
+        'qty_mode': l.qtyMode,
+        'open_hours': l.qtyMode == 'open' ? l.openHours : null,
+        'position': 100,
+      },
+  ]);
+}
+
+/// Troca os ingredientes de um menu ou extra pelos novos (a página do custo).
+Future<void> replaceItemIngredients({String? packageId, String? extraId, required List<(String ingredientId, double qty)> lines}) async {
+  final key = packageId != null ? 'package_id' : 'extra_id';
+  await supabase.from('partner_item_ingredients').delete().eq(key, (packageId ?? extraId)!);
+  if (lines.isEmpty) return;
+  await supabase.from('partner_item_ingredients').insert([
+    for (final (i, l) in lines.indexed)
+      {
+        'partner_id': supabase.auth.currentUser!.id,
+        'package_id': packageId,
+        'extra_id': extraId,
+        'ingredient_id': l.$1,
+        'qty': l.$2,
+        'position': i,
+      },
+  ]);
 }

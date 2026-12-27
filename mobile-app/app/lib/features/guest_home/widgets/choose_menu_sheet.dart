@@ -8,6 +8,7 @@ import '../../../core/guest_home/event_tables.dart';
 import '../../../core/home/home_providers.dart' show amountWithCommission, guestShareFeePct;
 import '../../../core/models/models.dart';
 import '../../../core/partners/partner_providers.dart';
+import '../../../core/partner_app/extra_layout.dart';
 import '../../../core/payments/payments.dart' show PayArgs;
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/money.dart';
@@ -911,7 +912,8 @@ class _ExtrasStepState extends State<_ExtrasStep> {
   Widget build(BuildContext context) {
     // Depois do menu: Entradas, Bebidas e Sobremesas (258), cada uma com o
     // seu grupo; sem secções, como antes.
-    final sectioned = widget.extras.any((e) => e.section != 'other');
+    // Sempre por secções (269: as fixas e as que o restaurante criou).
+    final sectioned = widget.extras.isNotEmpty;
     final add = widget.extras.where((e) => _on.contains(e.id)).fold<double>(0, (s, e) => s + e.price);
     final last = !widget.payAfterMenus && _on.isEmpty;
     final go = last ? 'Guardar' : 'Continuar ${euros(widget.base + add)}';
@@ -928,12 +930,18 @@ class _ExtrasStepState extends State<_ExtrasStep> {
         if (!sectioned)
           _Group([for (final e in widget.extras) _row(e)])
         else
-          for (final (k, label) in kExtraSections)
-            if (widget.extras.any((e) => e.section == k)) ...[
-              _Caps(label.toUpperCase()),
-              _Group([for (final e in widget.extras.where((e) => e.section == k)) _row(e)]),
-              const SizedBox(height: 16),
-            ],
+          // As secções do restaurante (269), as vazias não aparecem.
+          Consumer(builder: (context, ref, _) {
+            final structure = widget.extras.isEmpty ? null : ref.watch(partnerExtraStructureProvider(widget.extras.first.partnerId)).value;
+            final layout = ExtraLayout(extras: widget.extras, groups: structure?.$1 ?? const [], placements: structure?.$2 ?? const []);
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final s in layout.sections(hideEmpty: true)) ...[
+                _Caps(s.label.toUpperCase()),
+                _Group([for (final e in s.all) _row(e)]),
+                const SizedBox(height: 16),
+              ],
+            ]);
+          }),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(
