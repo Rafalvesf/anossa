@@ -48,7 +48,11 @@ antigos ainda falam de pílulas e círculos pretos).
   mesmo espaço entre cada nome** (pedido 2026-12-19): cada aba tem a largura
   do nome e o espaço que sobra das 3 primeiras reparte-se por igual (metade
   de cada lado), também na fila que desliza. O traço da aba que sai some
-  logo (sem o traço cinzento a meio da animação). O
+  logo (sem o traço cinzento a meio da animação). **Ponta da seguinte —
+  regra** (pedido do Rafael, 2026-12-27): nas abas das categorias, em toda a
+  app (Explorar, Parceiros, mapas e o resto), quando há mais de 3, **vê-se
+  parte da 4.ª cortada no canto direito** (a fila vai até à borda do ecrã,
+  sem a margem 20 da direita), para se saber que há mais opções. O
   mesmo nas **categorias dos Parceiros**: «Todos» fixo à esquerda e mais
   duas à vista, as três da mesma largura com o texto ao centro; as outras
   chegam-se a deslizar.
