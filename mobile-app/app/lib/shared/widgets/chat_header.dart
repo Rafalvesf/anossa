@@ -113,7 +113,7 @@ class ChatHeader extends StatelessWidget {
         );
     return Container(
       // Branco e reto, com a linha fina por baixo (pedido 2026-12-27; antes
-      // cantos 35 e sombra). O esbatido fica por cima das mensagens (TopFade).
+      // cantos 35 e sombra). Nas conversas não há esbatido.
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: AppTheme.line)),
