@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import '../../../shared/widgets/my_avatar.dart';
 import '../../../shared/widgets/count_badge.dart' show WithCount;
 import '../../../shared/widgets/first_run_tour.dart' show TourAnchor;
 import 'package:copo_dagua_app/shared/hero_icons.dart';
@@ -446,8 +447,12 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 0, AppTheme.screenMargin, 0),
         child: Row(children: [
-          Flexible(
-            child: SnappyTap(
+          // A minha foto 36 antes da zona e o coração dos favoritos à direita
+          // (mockup «Explorar», 2026-12-27).
+          const MyAvatar36(),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: SnappyTap(
               onTap: () => _pick('Zona', 'Todas as zonas', zones, _zone, (v) => setState(() => _zone = v)),
               semanticLabel: 'Escolher a zona',
               child: SizedBox(
@@ -461,9 +466,11 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
                   ),
+                  const SizedBox(width: 4),
+                  const Icon(Hi.chevronRight, size: 14, color: AppTheme.ink),
                 ]),
               ),
-            ),
+            )),
           ),
         ]),
       ),

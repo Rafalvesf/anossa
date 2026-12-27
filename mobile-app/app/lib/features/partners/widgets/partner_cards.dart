@@ -80,8 +80,9 @@ class RatingPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: AppTheme.action, borderRadius: BorderRadius.circular(999)),
+        // Etiqueta reta verde (§0), como no mockup.
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        color: AppTheme.action,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Hi.star, size: 13, color: Colors.white),
           const SizedBox(width: 4),
@@ -153,7 +154,7 @@ class PartnerPhoto extends StatelessWidget {
 class FavoriteHeart extends ConsumerWidget {
   final Partner partner;
   final double size;
-  const FavoriteHeart(this.partner, {super.key, this.size = 22});
+  const FavoriteHeart(this.partner, {super.key, this.size = 24});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -175,14 +176,18 @@ class FavoriteHeart extends ConsumerWidget {
             showUndoToast(context, 'Tirado dos favoritos', onUndo: () => fav.toggle(partner.id));
           }
         },
-        // Encostado à direita (a área de toque continua 32): alinha com o
-        // preço por baixo, que já não tem caixa (2026-11-22).
-        child: SizedBox(
-          width: 32,
-          height: 32,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: HeartPop(on: favorited, child: Icon(favorited ? Hi.heart : Hi.heartOutline, size: size, color: AppTheme.ink)),
+        // Coração 24 com a área de toque 44 (mockups 2026-12-27): o ícone
+        // fica encostado à direita do cartão, alinhado com o preço.
+        child: Transform.translate(
+          offset: const Offset(10, 0),
+          child: SizedBox(
+            width: 44,
+            height: 32,
+            child: Center(
+              child: HeartPop(
+                  on: favorited,
+                  child: Icon(favorited ? Hi.heart : Hi.heartOutline, size: size, color: favorited ? const Color(0xFFC8553D) : AppTheme.ink)),
+            ),
           ),
         ),
       ),
@@ -214,7 +219,7 @@ class PartnerBigCard extends ConsumerWidget {
 
   const PartnerBigCard({super.key, required this.partner, required this.onTap, this.highlighted = false, this.width = carouselWidth, this.badges, this.sponsored = false});
 
-  static const double carouselWidth = 330;
+  static const double carouselWidth = 300;
   // + 10 da moldura (8 em baixo + a linha, 2026-11-22).
   static const double height = 332;
   static const double _photo = 150;
@@ -254,7 +259,8 @@ class PartnerBigCard extends ConsumerWidget {
       photo: PartnerPhoto(partner),
       leftTag: badge,
       rightTag: rating != null ? RatingPill(rating) : null,
-      avatar: V2Avatar(partner.name, size: 44, imageUrl: partner.imageUrl),
+      avatarSquare: true,
+      avatar: SizedBox(width: 38, height: 38, child: PartnerPhoto(partner, iconSize: 13)),
       title: capFirst(partner.name),
       titleBadges: badges ?? PartnerBadges(partner),
       titleAction: FavoriteHeart(partner),
@@ -281,46 +287,66 @@ class PartnerHighlight extends ConsumerWidget {
     final stats = ref.watch(partnerPublicStatsProvider(partner.id)).value;
     final follow = ref.watch(partnerFollowInfoProvider(partner.id)).value;
     final friends = follow?.friends ?? const <MiniPerson>[];
+    String text;
     if (friends.isNotEmpty) {
       final first = friends.first.name.split(' ').first;
       final others = (follow!.friendsCount > friends.length ? follow.friendsCount : friends.length) - 1;
-      final text = others <= 0 ? '$first segue' : '$first e mais $others seguem';
-      final shown = friends.take(2).toList();
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
-          width: 24 + (shown.length - 1) * 16,
-          height: 24,
-          child: Stack(children: [
-            for (var i = 0; i < shown.length; i++)
-              Positioned(
-                left: i * 16,
-                child: Container(
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppTheme.background, width: 2)),
-                  child: V2Avatar(shown[i].name, size: 20, imageUrl: shown[i].avatarUrl, flat: true),
-                ),
-              ),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
-        ),
-      ]);
+      text = others <= 0 ? '$first segue' : '$first e mais $others seguem';
+    } else {
+      final done = stats?.eventsDone ?? 0;
+      final response = responseLabel(stats?.responseMinutes);
+      final travel = partner.maxTravelDistanceKm;
+      text = done > 0
+          ? '$done ${done == 1 ? 'evento' : 'eventos'} na À Nossa!'
+          : response ??
+              (partner.location == 'Âmbito nacional'
+                  ? 'Todo o país'
+                  : travel != null && travel > 0
+                      ? 'Desloca-se até $travel km'
+                      // O rodapé nunca fica vazio (pedido 2026-11-30).
+                      : 'Novo na À Nossa!');
     }
-    final done = stats?.eventsDone ?? 0;
-    if (done > 0) return InfoTag('$done ${done == 1 ? 'evento' : 'eventos'} na À Nossa!');
-    final response = responseLabel(stats?.responseMinutes);
-    if (response != null) return InfoTag(response, green: true);
-    final travel = partner.maxTravelDistanceKm;
-    final foot = partner.location == 'Âmbito nacional'
-        ? 'Todo o país'
-        : travel != null && travel > 0
-            ? 'Desloca-se até $travel km'
-            : null;
-    // Sem nada para mostrar, o rodapé nunca fica vazio (pedido 2026-11-30).
-    if (foot == null) return const InfoTag('Novo na À Nossa!');
-    return Text(foot, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted));
+    // Sempre 3 fotos sobrepostas (mockups 2026-12-27): quem segue primeiro e,
+    // a faltar, círculos cinzentos.
+    final shown = friends.take(3).toList();
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      FacesStack(people: shown),
+      const SizedBox(width: 8),
+      Flexible(
+        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+      ),
+    ]);
   }
+}
+
+/// 3 fotos de pessoas 20 sobrepostas (aro branco 2 e a sombra curta das
+/// pessoas); as que faltam ficam cinzentas `#E0E0E0`.
+class FacesStack extends StatelessWidget {
+  final List<MiniPerson> people;
+  const FacesStack({super.key, required this.people});
+
+  static const _shadow = [
+    BoxShadow(color: Color(0x1A171713), blurRadius: 3, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x1F171713), blurRadius: 10, offset: Offset(0, 4)),
+  ];
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 24 + 2 * 16,
+        height: 24,
+        child: Stack(children: [
+          for (var i = 0; i < 3; i++)
+            Positioned(
+              left: i * 16,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFE0E0E0), border: Border.all(color: Colors.white, width: 2), boxShadow: _shadow),
+                child: i < people.length ? V2Avatar(people[i].name, size: 20, imageUrl: people[i].avatarUrl, flat: true) : null,
+              ),
+            ),
+        ]),
+      );
 }
 
 /// «Fotografia · Lisboa»: categoria e a primeira zona.
