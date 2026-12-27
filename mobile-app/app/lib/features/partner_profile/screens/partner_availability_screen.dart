@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/partner_profile/partner_profile_controller.dart';
+import '../../../core/partner_app/partner_app_providers.dart' show partnerGroupThresholdProvider, saveGroupThreshold;
+import '../menus/menu_kit.dart' show RoundStepper;
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/auth_ui.dart';
 import '../../../shared/widgets/page_header.dart';
@@ -29,12 +31,20 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
   /// Horário de funcionamento (241), na Disponibilidade (pedido 2026-11-25).
   OpeningHours? _hours;
 
+  /// «Aceitas tu a partir de» (269, mockup P4): a partir de quantas pessoas
+  /// uma reserva é um grupo (menus e preço de grupo). 9 por omissão.
+  int? _group;
+  int? _groupLoaded;
+
   @override
   void initState() {
     super.initState();
     ref.read(partnerOpeningHoursProvider(_initial.id).future).then((h) {
       if (mounted && _hours == null) setState(() => _hours = h ?? OpeningHours.standard);
     });
+    ref.read(partnerGroupThresholdProvider.future).then((g) {
+      if (mounted && _group == null) setState(() => _group = _groupLoaded = g);
+    }).catchError((_) {});
   }
 
   @override
@@ -51,6 +61,10 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
       if (_hours != null) {
         await saveMyOpeningHours(_hours!);
         ref.invalidate(partnerOpeningHoursProvider(_initial.id));
+      }
+      if (_group != null && _group != _groupLoaded) {
+        await saveGroupThreshold(_group!);
+        ref.invalidate(partnerGroupThresholdProvider);
       }
       await ref.read(partnerProfileControllerProvider.notifier).updateBusinessInfo(
             acceptingRequests: _accepting,
@@ -101,6 +115,33 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Os grupos (mockup P4, «LUGARES»): o número define-se aqui
+                  // uma só vez e vale para todos os menus de grupo.
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 4),
+                    child: Text('LUGARES',
+                        style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700, color: AppTheme.inkMuted)),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.line))),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Aceitas tu a partir de', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                          Text('A partir de ${_group ?? 9} pessoas, a reserva é de grupo: menus e preço de grupo.',
+                              style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      RoundStepper(
+                        value: '${_group ?? 9}',
+                        onMinus: _group != null && _group! > 2 ? () => setState(() => _group = _group! - 1) : null,
+                        onPlus: _group != null && _group! < 200 ? () => setState(() => _group = _group! + 1) : null,
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 24),
                   // Horário de funcionamento: todos os dias de uma vez ou
                   // cada dia à parte (pedido 2026-11-25).
                   const Padding(
