@@ -127,6 +127,15 @@ class AppTheme {
   /// the navbar to add contrast" (depois de o fundo ter passado a
   /// branco liso, a doca branca deixou de se destacar sem isto).
   // Sombra da navbar dos mockups: 0 8 24 rgba(23,23,19,.12).
+  /// Sombra das fotos dos cartões, das fotos patrocinadas e das caixas
+  /// verdes de destaque — regra do Rafael, 2026-12-27 («a shadow fica como
+  /// regra! na app toda»), à maneira da Apple: uma curta junto à borda e uma
+  /// larga e clara por baixo. Só na foto/caixa, nunca no texto.
+  static const photoShadow = [
+    BoxShadow(color: Color(0x0F171713), blurRadius: 3, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x1A171713), blurRadius: 24, offset: Offset(0, 8)),
+  ];
+
   static const navBarShadow = [
     BoxShadow(color: Color(0x1F171713), blurRadius: 24, offset: Offset(0, 8)),
   ];

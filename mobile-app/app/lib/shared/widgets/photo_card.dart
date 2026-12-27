@@ -8,7 +8,8 @@ import 'snappy_tap.dart';
 /// Cartão com foto — **o mesmo em toda a app** para eventos e parceiros
 /// (pedido do Rafael, 2026-11-22; DESIGN.md §4 «Cartões com foto»):
 ///
-/// * **sem caixa, moldura nem sombra** (2026-11-30, à maneira do Shotgun):
+/// * **sem caixa nem moldura** (2026-11-30, à maneira do Shotgun); a foto
+///   leva a sombra suave `AppTheme.photoShadow` (regra 2026-12-27);
 ///   o texto fica direto no fundo, alinhado com a foto;
 /// * foto **150** (ou [coverHeight]) com os **cantos retos**;
 /// * por cima da foto: etiqueta à esquerda e pílula branca à direita;
@@ -140,7 +141,11 @@ class PhotoCard extends StatelessWidget {
       height: coverHeight,
       child: Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
         // Cantos retos (2026-11-30).
-        ClipRect(child: photo),
+        // Sombra suave só na foto (regra 2026-12-27, AppTheme.photoShadow).
+        DecoratedBox(
+          decoration: const BoxDecoration(boxShadow: AppTheme.photoShadow),
+          child: ClipRect(child: photo),
+        ),
         if (leftTag != null) Positioned(left: 10, top: 10, child: leftTag!),
         if (rightTag != null) Positioned(right: 10, top: 10, child: rightTag!),
         if (photoAction != null) Positioned(right: 12, bottom: 12, child: photoAction!),

@@ -402,6 +402,13 @@ conteúdo, a frase **19** e o botão **64** com a seta (texto 19, círculo 46).
 
 ## 5. Sombras
 
+- **Sombra das fotos — regra** (pedido do Rafael, 2026-12-27: «a shadow fica
+  como regra! na app toda», à maneira da Apple; `AppTheme.photoShadow`):
+  `0 1 3 rgba(23,23,19,.06)` + `0 8 24 rgba(23,23,19,.10)` **só na foto** dos
+  cartões de eventos e parceiros (`PhotoCard`, «Para ti», cartão C
+  patrocinado), na **foto grande patrocinada** (B) e nas **caixas verdes de
+  destaque** (`HeroGreenCard`) — **nunca no texto** por baixo, que continua
+  sem caixa. Manda sobre o «sem sombra» dos cartões com foto do §4 e §6.2.
 - **Uma só sombra** para cartões em destaque (cartões de evento/parceiro,
   cartão do parceiro, resumos): `0 6 18 rgba(23,23,19,0.06)` —
   `BoxShadow(color: Color(0x0F171713), blurRadius: 18, offset: Offset(0, 6))`
