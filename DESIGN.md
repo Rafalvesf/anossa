@@ -52,7 +52,9 @@ antigos ainda falam de pílulas e círculos pretos).
   regra** (pedido do Rafael, 2026-12-27): nas abas das categorias, em toda a
   app (Explorar, Parceiros, mapas e o resto), quando há mais de 3, **vê-se
   parte da 4.ª cortada no canto direito** (a fila vai até à borda do ecrã,
-  sem a margem 20 da direita), para se saber que há mais opções. O
+  sem a margem 20 da direita), para se saber que há mais opções; a 1.ª
+  começa na margem 20 da esquerda e há **sempre o mesmo espaço, 32, entre
+  cada nome** (manda sobre o «reparte-se por igual» acima). O
   mesmo nas **categorias dos Parceiros**: «Todos» fixo à esquerda e mais
   duas à vista, as três da mesma largura com o texto ao centro; as outras
   chegam-se a deslizar.
