@@ -35,7 +35,14 @@ class TabCount extends StatelessWidget {
 class LineTab {
   final String label;
   final int count;
-  const LineTab(this.label, {this.count = 0});
+
+  /// Um traço fino «|» antes da aba (pedido 2026-12-27: Meus eventos, antes
+  /// de «Passados»).
+  final bool divider;
+
+  /// Num cinzento mais claro enquanto não está escolhida («Passados»).
+  final bool faint;
+  const LineTab(this.label, {this.count = 0, this.divider = false, this.faint = false});
 }
 
 /// Abas com traço (DESIGN.md §6, pedido 2026-11-30, como no Shotgun): os
@@ -157,6 +164,40 @@ class _LineTabsState extends State<LineTabs> {
             slots.add(w + gap);
             x += w + gap;
           }
+          // Ponta da seguinte (regra 2026-12-27): com mais de 3 abas, a 1.ª
+          // começa na margem 20, há sempre 32 entre cada nome e a fila vai até
+          // à borda do ecrã, com a 4.ª cortada no canto direito.
+          if (n > LineTabs.maxVisible) {
+            const g = 32.0;
+            final pStarts = <double>[];
+            final pSlots = <double>[];
+            final kids = <Widget>[];
+            var px = 0.0;
+            for (final (i, t) in widget.tabs.indexed) {
+              if (i > 0) {
+                kids.add(t.divider
+                    ? const SizedBox(
+                        width: g,
+                        child: Center(child: SizedBox(width: 1, height: 20, child: ColoredBox(color: AppTheme.line))))
+                    : const SizedBox(width: g));
+                px += g;
+              }
+              pStarts.add(px);
+              pSlots.add(widths[i]);
+              px += widths[i];
+              kids.add(_Tab(tab: t, on: i == widget.selected, accent: widget.accent, onTap: () => widget.onSelect(i)));
+            }
+            _starts = pStarts;
+            _widths = pSlots;
+            _view = c.maxWidth - widget.margin;
+            return SingleChildScrollView(
+              controller: _ctrl,
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.symmetric(horizontal: widget.margin),
+              child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: kids),
+            );
+          }
           _starts = starts;
           _widths = slots;
           _view = inner;
@@ -214,7 +255,7 @@ class _Tab extends StatelessWidget {
                   fontFamily: DefaultTextStyle.of(context).style.fontFamily,
                   fontSize: on && accent ? 16 : 14,
                   fontWeight: FontWeight.w700,
-                  color: on ? (accent ? AppTheme.action : AppTheme.ink) : AppTheme.inkMuted,
+                  color: on ? (accent ? AppTheme.action : AppTheme.ink) : (tab.faint ? const Color(0xFFA19D98) : AppTheme.inkMuted),
                 ),
                 child: Text(tab.label),
               ),
