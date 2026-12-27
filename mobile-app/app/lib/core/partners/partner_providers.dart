@@ -203,6 +203,37 @@ final partnerPackagesForProvider =
       return rows.map(ServicePackage.fromRow).toList();
     });
 
+/// A partir de quantas pessoas uma reserva é um grupo neste restaurante
+/// (269, nos Lugares; 9 por omissão).
+final partnerGroupThresholdForProvider = FutureProvider.family<int, String>((ref, partnerId) async {
+  try {
+    final row = await supabase.from('partner_profiles').select('group_threshold').eq('id', partnerId).maybeSingle();
+    return (row?['group_threshold'] as int?) ?? 9;
+  } catch (_) {
+    return 9;
+  }
+});
+
+/// O que os menus de grupo de um restaurante incluem também (269), por menu.
+final partnerGroupIncludesForProvider = FutureProvider.family<Map<String, List<String>>, String>((ref, partnerId) async {
+  try {
+    final rows = await supabase
+        .from('partner_package_extra_links')
+        .select('package_id, extra_id, partner_service_packages!inner(partner_id)')
+        .eq('relation', 'group_includes')
+        .eq('partner_service_packages.partner_id', partnerId)
+        .order('position', ascending: true);
+    final out = <String, List<String>>{};
+    for (final r in rows) {
+      final e = r['extra_id'] as String?;
+      if (e != null) (out[r['package_id'] as String] ??= []).add(e);
+    }
+    return out;
+  } catch (_) {
+    return const {};
+  }
+});
+
 /// Extras de um parceiro (188). Antes da migração a tabela não existe:
 /// devolve vazio em vez de falhar o perfil.
 final partnerExtrasForProvider =

@@ -1204,6 +1204,33 @@ class ServicePackage {
   /// Aparece numa reserva de [people] pessoas? («Só para grupos» não aparece abaixo do número.)
   bool availableFor(int people, int groupThreshold) => !archived && (!groupOnly || people >= groupThreshold);
 
+  /// O mesmo menu com o preço de uma reserva de [people] pessoas (16b′):
+  /// num grupo, o preço de grupo.
+  ServicePackage pricedFor(int people, int groupThreshold) {
+    final p = priceFor(people, groupThreshold);
+    if (p == price) return this;
+    return ServicePackage(
+      id: id,
+      partnerId: partnerId,
+      name: name,
+      description: description,
+      price: p,
+      isStartingPrice: isStartingPrice,
+      position: position,
+      includes: includes,
+      excludes: excludes,
+      priceUnit: priceUnit,
+      minPeople: minPeople,
+      maxPeople: maxPeople,
+      imageUrl: imageUrl,
+      archivedAt: archivedAt,
+      isGroup: isGroup,
+      groupOnly: groupOnly,
+      groupPrice: groupPrice,
+      vatRate: vatRate,
+    );
+  }
+
   factory ServicePackage.fromRow(Map<String, dynamic> row) => ServicePackage(
         id: row['id'] as String,
         partnerId: row['partner_id'] as String,

@@ -82,9 +82,13 @@ Future<void> chooseMenuAndPay(BuildContext context, WidgetRef ref, String eventI
   List<MenuPerson> people;
   var legacy = false; // antes da migração 216: só a minha escolha
   try {
+    // Menus de grupo (269, 16b′): com o número dos Lugares ou mais, o preço
+    // de grupo; abaixo, os «só para grupos» não aparecem.
+    final threshold = await ref.read(partnerGroupThresholdForProvider(t.partnerId).future);
+    final size = t.people ?? 1;
     packages = [
       for (final p in await ref.read(partnerPackagesForProvider(t.partnerId).future))
-        if (p.perPerson && !p.isStartingPrice) p,
+        if (p.perPerson && !p.isStartingPrice && p.availableFor(size, threshold)) p.pricedFor(size, threshold),
     ];
     extras = await ref.read(partnerExtrasForProvider(t.partnerId).future);
   } catch (_) {
