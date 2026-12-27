@@ -236,7 +236,6 @@ class LineButton extends StatelessWidget {
           height: height,
           width: expand ? double.infinity : null,
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
           decoration: ShapeDecoration(
             color: Colors.white,
             shape: RoundedSuperellipseBorder(
@@ -244,8 +243,12 @@ class LineButton extends StatelessWidget {
               side: BorderSide(color: onPressed == null ? AppTheme.sectionLine : AppTheme.ink, width: 1.5),
             ),
           ),
-          child: Text(label,
-              style: TextStyle(fontSize: height >= 44 ? 14 : 13, fontWeight: FontWeight.w700, color: onPressed == null ? AppTheme.inkMuted : AppTheme.ink)),
+          // Sem expandir, fica da largura do texto (também dentro de um Align).
+          child: Center(
+            widthFactor: expand ? null : 1,
+            child: Text(label,
+                style: TextStyle(fontSize: height >= 44 ? 14 : 13, fontWeight: FontWeight.w700, color: onPressed == null ? AppTheme.inkMuted : AppTheme.ink)),
+          ),
         ),
       );
 }

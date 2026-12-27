@@ -1208,17 +1208,19 @@ class ServicePackage {
   /// num grupo, o preço de grupo.
   ServicePackage pricedFor(int people, int groupThreshold) {
     final p = priceFor(people, groupThreshold);
-    if (p == price) return this;
-    return ServicePackage(
+    return p == price ? this : copyWith(price: p);
+  }
+
+  ServicePackage copyWith({double? price, String? description, List<String>? includes, Object? excludes = _keep}) => ServicePackage(
       id: id,
       partnerId: partnerId,
       name: name,
-      description: description,
-      price: p,
+      description: description ?? this.description,
+      price: price ?? this.price,
       isStartingPrice: isStartingPrice,
       position: position,
-      includes: includes,
-      excludes: excludes,
+      includes: includes ?? this.includes,
+      excludes: identical(excludes, _keep) ? this.excludes : excludes as String?,
       priceUnit: priceUnit,
       minPeople: minPeople,
       maxPeople: maxPeople,
@@ -1229,7 +1231,6 @@ class ServicePackage {
       groupPrice: groupPrice,
       vatRate: vatRate,
     );
-  }
 
   factory ServicePackage.fromRow(Map<String, dynamic> row) => ServicePackage(
         id: row['id'] as String,
@@ -1462,6 +1463,8 @@ const kExtraSections = <(String, String)>[
   ('drinks', 'Bebidas'),
   ('desserts', 'Sobremesas'),
 ];
+
+const Object _keep = Object();
 
 /// IVA por omissão de cada secção fixa (269): comida 13 %, bebidas 23 %.
 double defaultVatFor(String section) => section == 'drinks' ? 23 : 13;

@@ -63,6 +63,9 @@ class _Pick {
   }
 }
 
+/// «Pão e azeitonas e jarro de sangria».
+String joinGroupNames(List<String> n) => n.length == 1 ? n.first : '${n.sublist(0, n.length - 1).join(', ')} e ${n.last}';
+
 /// «Escolher e pagar» / «Escolher os menus» (pedido do Rafael, 2026-11-22;
 /// mockup «Escolher o menu · popup»): popups por cima da página, para o
 /// convidado e para o organizador —
@@ -81,16 +84,32 @@ Future<void> chooseMenuAndPay(BuildContext context, WidgetRef ref, String eventI
   List<ServiceExtra> extras;
   List<MenuPerson> people;
   var legacy = false; // antes da migração 216: só a minha escolha
+  // Menus de grupo (269, 16b′): com o número dos Lugares ou mais, o preço
+  // de grupo; abaixo, os «só para grupos» não aparecem.
+  var threshold = 9;
+  final size = t.people ?? 1;
+  var layout = const ExtraLayout(extras: []);
+  var links = const <PackageLink>[];
   try {
-    // Menus de grupo (269, 16b′): com o número dos Lugares ou mais, o preço
-    // de grupo; abaixo, os «só para grupos» não aparecem.
-    final threshold = await ref.read(partnerGroupThresholdForProvider(t.partnerId).future);
-    final size = t.people ?? 1;
+    threshold = await ref.read(partnerGroupThresholdForProvider(t.partnerId).future);
     packages = [
       for (final p in await ref.read(partnerPackagesForProvider(t.partnerId).future))
         if (p.perPerson && !p.isStartingPrice && p.availableFor(size, threshold)) p.pricedFor(size, threshold),
     ];
     extras = await ref.read(partnerExtrasForProvider(t.partnerId).future);
+    links = await ref.read(partnerPackageLinksForProvider(t.partnerId).future);
+    final structure = await ref.read(partnerExtraStructureProvider(t.partnerId).future);
+    layout = ExtraLayout(extras: extras, groups: structure.$1, placements: structure.$2);
+    // Num grupo, o que os menus de grupo incluem também (16b′).
+    if (size >= threshold) {
+      packages = [
+        for (final p in packages)
+          if (layout.groupIncludesNames(p.id, links) case final names when names.isNotEmpty)
+            p.copyWith(description: [if (p.description.trim().isNotEmpty) p.description.trim(), '+ ${joinGroupNames(names)}, só nos grupos'].join('. '))
+          else
+            p,
+      ];
+    }
   } catch (_) {
     packages = const [];
     extras = const [];
@@ -226,6 +245,11 @@ Future<void> chooseMenuAndPay(BuildContext context, WidgetRef ref, String eventI
         confirmExit: true,
         (_) => _ExtrasStep(
           extras: inviteExtras,
+          // O que vem incluído num dos menus escolhidos não se paga (269).
+          included: {
+            for (final e in inviteExtras)
+              if (chosenPkgs.any((k) => layout.includedIn(e.id, k, links, isGroup: size >= threshold))) e.id,
+          },
           groupPicks: groupPicks,
           picked: picked,
           base: _menusTotal([for (final p in people) if (p.iPay && p.menu) p], picks, packages) + upgrade,
@@ -873,6 +897,9 @@ class _ExtrasStep extends StatefulWidget {
   /// O que o grupo já pediu (258): «Ana e mais 2 pediram».
   final Map<String, ({int count, List<String> names})> groupPicks;
   final Set<String> picked;
+
+  /// Os que vêm incluídos num dos menus escolhidos (269): 0 €.
+  final Set<String> included;
   final double base;
   final (int, int) step;
   final String subtitle;
@@ -883,6 +910,7 @@ class _ExtrasStep extends StatefulWidget {
     required this.extras,
     this.groupPicks = const {},
     required this.picked,
+    this.included = const {},
     required this.base,
     required this.step,
     required this.subtitle,
@@ -907,7 +935,7 @@ class _ExtrasStepState extends State<_ExtrasStep> {
   Widget _row(ServiceExtra e) => _Row(
         title: e.name,
         meta: [?_who(e), if (e.details.isNotEmpty) e.details.join(', ')].join('. '),
-        trailing: '+ ${euros(e.price)}',
+        trailing: widget.included.contains(e.id) ? 'Incluído' : '+ ${euros(e.price, cents: e.price != e.price.roundToDouble())}',
         on: _on.contains(e.id),
         onTap: () => setState(() => _on.contains(e.id) ? _on.remove(e.id) : _on.add(e.id)),
       );
@@ -918,7 +946,7 @@ class _ExtrasStepState extends State<_ExtrasStep> {
     // seu grupo; sem secções, como antes.
     // Sempre por secções (269: as fixas e as que o restaurante criou).
     final sectioned = widget.extras.isNotEmpty;
-    final add = widget.extras.where((e) => _on.contains(e.id)).fold<double>(0, (s, e) => s + e.price);
+    final add = widget.extras.where((e) => _on.contains(e.id) && !widget.included.contains(e.id)).fold<double>(0, (s, e) => s + e.price);
     final last = !widget.payAfterMenus && _on.isEmpty;
     final go = last ? 'Guardar' : 'Continuar ${euros(widget.base + add)}';
     return SingleChildScrollView(

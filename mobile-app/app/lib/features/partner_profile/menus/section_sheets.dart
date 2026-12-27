@@ -53,7 +53,12 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
   late final Set<String> _on = {...widget.selected};
   final Set<String> _open = {};
   late final List<String> _steps = [widget.start];
-  final _field = TextEditingController();
+  // Uma caixa de escrever por passo, para o nome de um passo não passar para outro.
+  final List<TextEditingController> _fields = [TextEditingController()];
+  TextEditingController get _field => _fields.last;
+  bool _seeded = false;
+  // O passo «Apagar …?» (42e) dentro do próprio popup.
+  ({String title, String body, List<(String, String)> rows, Future<void> Function() action})? _confirm;
   String? _moveTo;
   bool _busy = false;
   bool _tried = false;
@@ -74,16 +79,23 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
 
   @override
   void dispose() {
-    _field.dispose();
+    for (final f in _fields) {
+      f.dispose();
+    }
     super.dispose();
   }
 
   void _go(String step, {String text = ''}) => setState(() {
-        _field.text = text;
+        _fields.add(TextEditingController(text: text));
         _tried = false;
         _moveTo = null;
         _steps.add(step);
       });
+
+  void _ask({required String title, required String body, List<(String, String)> rows = const [], required Future<void> Function() action}) {
+    _confirm = (title: title, body: body, rows: rows, action: action);
+    _go('confirm');
+  }
 
   void _back() {
     if (_steps.length <= 1) {
@@ -92,6 +104,7 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
     }
     setState(() {
       _steps.removeLast();
+      _fields.removeLast().dispose();
       _tried = false;
     });
   }
@@ -356,7 +369,7 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
         for (final p in parts)
           SwipeRow(
             onEdit: () => _go('editPart:${p.id}', text: p.name),
-            onDelete: () { _askDeletePart(l, key, p); },
+            onDelete: () => _askDeletePart(l, key, p),
             child: SnappyTap(
               onTap: () => _go('editPart:${p.id}', text: p.name),
               semanticLabel: p.name,
@@ -404,19 +417,22 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
     );
   }
 
-  Future<bool> _askDeletePart(ExtraLayout l, String sectionKey, ExtraGroup p) async {
-    final ok = await confirmDelete(context,
+  /// «Apagar Vinhos?»; depois de apagar, volta [backAfter] passos.
+  void _askDeletePart(ExtraLayout l, String sectionKey, ExtraGroup p, {int backAfter = 1}) => _ask(
         title: 'Apagar ${p.name}?',
         body: 'Deixa de aparecer aos clientes. Não dá para voltar atrás.',
-        rows: [('Extras desta parte', 'Ficam em ${_labelOf(l, sectionKey)}')]);
-    if (!ok) return false;
-    await _run(() => removeExtraGroup(
-          p.id,
-          moveTo: sectionKey.startsWith('g:') ? sectionKey.substring(2) : null,
-          moveToBase: sectionKey.startsWith('b:') ? sectionKey.substring(2) : null,
-        ));
-    return true;
-  }
+        rows: [('Extras desta parte', 'Ficam em ${_labelOf(l, sectionKey)}')],
+        action: () async {
+          await _run(() => removeExtraGroup(
+                p.id,
+                moveTo: sectionKey.startsWith('g:') ? sectionKey.substring(2) : null,
+                moveToBase: sectionKey.startsWith('b:') ? sectionKey.substring(2) : null,
+              ));
+          for (var i = 0; i < backAfter && mounted; i++) {
+            _back();
+          }
+        },
+      );
 
   Future<void> _askDeleteSection(ExtraLayout l, String groupId) async {
     final g = l.group(groupId);
@@ -425,10 +441,17 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
       _go('delete:$groupId');
       return;
     }
-    final ok = await confirmDelete(context, title: 'Apagar ${g.name}?', body: 'Deixa de aparecer aos clientes. Não dá para voltar atrás.');
-    if (!ok) return;
-    await _run(() => _deleteSection(l, groupId, null));
-    if (mounted && _step.startsWith('edit:')) await _done();
+    final fromEdit = _step.startsWith('edit:');
+    _ask(
+      title: 'Apagar ${g.name}?',
+      body: 'Deixa de aparecer aos clientes. Não dá para voltar atrás.',
+      action: () async {
+        await _run(() => _deleteSection(l, groupId, null));
+        if (!mounted) return;
+        _back(); // sai do «Apagar …?»
+        if (fromEdit) await _done();
+      },
+    );
   }
 
   Future<void> _deleteSection(ExtraLayout l, String groupId, String? moveKey) async {
@@ -492,13 +515,46 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
     );
   }
 
+  Widget _confirmStep(({String title, String body, List<(String, String)> rows, Future<void> Function() action}) c) => MenuSheetFrame(
+        head: SheetHead(title: c.title, subtitle: c.body, onBack: _back),
+        children: [
+          if (c.rows.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(color: AppTheme.inset, borderRadius: BorderRadius.circular(6)),
+              child: Column(children: [
+                for (final (i, (k, v)) in c.rows.indexed)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(border: i == c.rows.length - 1 ? null : const Border(bottom: BorderSide(color: AppTheme.sectionLine))),
+                    child: Row(children: [
+                      Expanded(child: Text(k, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.inkMuted))),
+                      const SizedBox(width: 12),
+                      Flexible(child: Text(v, textAlign: TextAlign.right, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.ink))),
+                    ]),
+                  ),
+              ]),
+            ),
+        ],
+        bottom: Row(children: [
+          Expanded(child: LineButton('Manter', height: 52, onPressed: _back)),
+          const SizedBox(width: 12),
+          Expanded(child: SolidButton('Apagar', danger: true, onPressed: _busy ? null : c.action)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final l = ref.watch(partnerExtraLayoutProvider).value;
     if (l == null) {
       return const SizedBox(height: 240, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
     }
+    if (!_seeded) {
+      _seeded = true;
+      if (widget.start.startsWith('edit:g:')) _fields.first.text = l.group(widget.start.substring(7))?.name ?? '';
+    }
     final s = _step;
+    if (s == 'confirm' && _confirm != null) return _confirmStep(_confirm!);
     if (s == 'pick') return _pick(l);
     if (s == 'editAll') return _editAll(l);
     if (s.startsWith('edit:')) return _editOne(l, s.substring(5));
@@ -556,9 +612,7 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
         hint: 'Ex.: Vinhos',
         go: 'Guardar',
         deleteLabel: 'Apagar parte',
-        delete: () async {
-          if (await _askDeletePart(l, sectionKey, p) && mounted) _back();
-        },
+        delete: () async => _askDeletePart(l, sectionKey, p, backAfter: 2),
         save: (n) async {
           if (n != p.name) await _run(() => saveExtraGroup(id: p.id, kind: 'part', name: n).then((_) {}));
           await _done();

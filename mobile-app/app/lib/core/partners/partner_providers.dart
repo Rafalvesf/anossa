@@ -3,6 +3,7 @@ import '../platform/platform_settings.dart' show platformSettingsRow;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException, PostgrestFilterBuilder;
 
 import '../models/models.dart';
+import '../partner_app/extra_layout.dart';
 import '../partner_profile/partner_profile_controller.dart';
 import '../supabase/supabase_config.dart';
 import '../event/event_controller.dart';
@@ -36,7 +37,7 @@ final partnersProvider = FutureProvider.family<List<Partner>, String?>((
 const _partnerColumns =
     'id, business_name, description, cover_photo_url, service_areas, nationwide, '
     'pricing_mode, average_quote_price, featured, created_at, years_experience, max_travel_distance_km, website_url, instagram_url, '
-    'partner_service_packages(price, is_starting_price, archived_at), '
+    'partner_service_packages(price, is_starting_price, archived_at, group_only), '
     'partner_profile_categories(partner_categories(label_pt, slug))';
 
 /// Valor de referência de quem só trabalha por orçamento (migração 203).
@@ -94,7 +95,8 @@ Partner _partnerFromRow(Map<String, dynamic> row) {
 
   final packages = (row['partner_service_packages'] as List?) ?? const [];
   double? startingPrice;
-  final live = [for (final p in packages) if ((p as Map<String, dynamic>)['archived_at'] == null) p];
+  // Os apagados (269) e os «só para grupos» não contam para o «DESDE».
+  final live = [for (final p in packages) if ((p as Map<String, dynamic>)['archived_at'] == null && p['group_only'] != true) p];
   if (row['pricing_mode'] == 'packages' && live.isNotEmpty) {
     startingPrice = live
         .map((p) => (p['price'] as num).toDouble())
@@ -200,7 +202,15 @@ final partnerPackagesForProvider =
           .eq('partner_id', partnerId)
           .isFilter('archived_at', null)
           .order('position', ascending: true);
-      return rows.map(ServicePackage.fromRow).toList();
+      final list = rows.map(ServicePackage.fromRow).toList();
+      // O que inclui / não inclui a partir dos extras (269): os nomes juntam-se
+      // às linhas escritas, para todas as páginas dos clientes.
+      final links = await ref.watch(partnerPackageLinksForProvider(partnerId).future);
+      if (links.isEmpty) return list;
+      final extras = await ref.watch(partnerExtrasForProvider(partnerId).future);
+      final structure = await ref.watch(partnerExtraStructureProvider(partnerId).future);
+      final layout = ExtraLayout(extras: extras, groups: structure.$1, placements: structure.$2);
+      return [for (final p in list) layout.resolveForClients(p, links)];
     });
 
 /// A partir de quantas pessoas uma reserva é um grupo neste restaurante
@@ -214,23 +224,18 @@ final partnerGroupThresholdForProvider = FutureProvider.family<int, String>((ref
   }
 });
 
-/// O que os menus de grupo de um restaurante incluem também (269), por menu.
-final partnerGroupIncludesForProvider = FutureProvider.family<Map<String, List<String>>, String>((ref, partnerId) async {
+/// O que os menus de um restaurante incluem, não incluem e incluem também
+/// nos grupos (269). Vazio antes da migração.
+final partnerPackageLinksForProvider = FutureProvider.family<List<PackageLink>, String>((ref, partnerId) async {
   try {
     final rows = await supabase
         .from('partner_package_extra_links')
-        .select('package_id, extra_id, partner_service_packages!inner(partner_id)')
-        .eq('relation', 'group_includes')
+        .select('id, package_id, relation, extra_id, base, group_id, qty_mode, open_hours, partner_service_packages!inner(partner_id)')
         .eq('partner_service_packages.partner_id', partnerId)
         .order('position', ascending: true);
-    final out = <String, List<String>>{};
-    for (final r in rows) {
-      final e = r['extra_id'] as String?;
-      if (e != null) (out[r['package_id'] as String] ??= []).add(e);
-    }
-    return out;
+    return rows.map(PackageLink.fromRow).toList();
   } catch (_) {
-    return const {};
+    return const <PackageLink>[];
   }
 });
 

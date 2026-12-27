@@ -41,7 +41,9 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
   late final _name = TextEditingController(text: _pkg?.name ?? '');
   late final _price = TextEditingController(text: _pkg == null || _pkg!.price == 0 ? '' : eurosField(_pkg!.price));
   late final _groupPrice = TextEditingController(text: _pkg?.groupPrice == null ? '' : eurosField(_pkg!.groupPrice!));
-  late String _unit = _pkg?.priceUnit == 'unit' ? 'unit' : 'person';
+  // A unidade de sempre fica (um pacote 'total' de outro parceiro não passa
+  // a «por pessoa» só por se abrir); novo menu começa «por pessoa».
+  late String _unit = _pkg?.priceUnit ?? 'person';
   late String? _image = _pkg?.imageUrl;
   late List<String> _includes = [...?_pkg?.includes];
   late List<String> _excludes = [
@@ -58,6 +60,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
   double _target = 75;
   bool _costChanged = false;
   bool _loaded = false;
+  bool _loadFailed = false;
   bool _tried = false;
   bool _busy = false;
 
@@ -65,7 +68,11 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
   void initState() {
     super.initState();
     _groupOpen = !_isGroup; // um menu de grupo já ligado abre reduzido (42‴)
-    if (!_editing) _loaded = true;
+    if (_editing) {
+      Future.microtask(_load);
+    } else {
+      _loaded = true;
+    }
   }
 
   @override
@@ -76,26 +83,34 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
     super.dispose();
   }
 
-  /// Preenche as ligações e o custo quando os dados chegam (só ao editar).
-  void _loadOnce() {
-    if (_loaded || _pkg == null) return;
-    final links = ref.read(partnerPackageLinksProvider).value;
-    final ingredients = ref.read(partnerIngredientsProvider).value;
-    final items = ref.read(partnerItemIngredientsProvider).value;
-    final targets = ref.read(partnerItemTargetsProvider).value;
-    if (links == null || ingredients == null || items == null || targets == null) return;
-    _incLinks = [for (final l in links) if (l.packageId == _pkg!.id && l.relation == 'includes') l];
-    _excLinks = [for (final l in links) if (l.packageId == _pkg!.id && l.relation == 'excludes') l];
-    _groupLinks = [for (final l in links) if (l.packageId == _pkg!.id && l.relation == 'group_includes') l];
-    _cost = costLinesFor(packageId: _pkg!.id, ingredients: ingredients, items: items);
-    _target = targets[_pkg!.id] ?? 75;
-    _loaded = true;
+  /// Lê as ligações e o custo guardados (só ao editar). Até chegarem, o
+  /// «Guardar» fica apagado, para nunca gravar listas vazias por cima.
+  Future<void> _load() async {
+    try {
+      final links = await ref.read(partnerPackageLinksProvider.future);
+      final ingredients = await ref.read(partnerIngredientsProvider.future);
+      final items = await ref.read(partnerItemIngredientsProvider.future);
+      final targets = await ref.read(partnerItemTargetsProvider.future);
+      if (!mounted) return;
+      setState(() {
+        _incLinks = [for (final l in links) if (l.packageId == _pkg!.id && l.relation == 'includes') l];
+        _excLinks = [for (final l in links) if (l.packageId == _pkg!.id && l.relation == 'excludes') l];
+        _groupLinks = [for (final l in links) if (l.packageId == _pkg!.id && l.relation == 'group_includes') l];
+        _cost = costLinesFor(packageId: _pkg!.id, ingredients: ingredients, items: items);
+        _target = targets[_pkg!.id] ?? 75;
+        _loaded = true;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
+    }
   }
 
   double get _priceValue => parseEuros(_price.text) ?? 0;
 
   Future<void> _editIncludes({required bool excludes}) async {
-    final layout = ref.read(partnerExtraLayoutProvider).value ?? const ExtraLayout(extras: []);
+    final layout = await ref.read(partnerExtraLayoutProvider.future);
+    if (!mounted) return;
     final res = await showIncludesSheet(
       context,
       title: excludes ? 'Não inclui' : 'O que inclui',
@@ -120,6 +135,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
     });
     if (res.newExtra) {
       final id = await openExtraEditor(context, ref);
+      if (id != null) await ref.read(partnerExtraLayoutProvider.future);
       if (id != null && mounted) {
         setState(() => (excludes ? _excLinks : _incLinks).add(linkFromKey(linkKey(extraId: id), excludes ? 'excludes' : 'includes')));
       }
@@ -128,7 +144,8 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
   }
 
   Future<void> _editGroupIncludes() async {
-    final layout = ref.read(partnerExtraLayoutProvider).value ?? const ExtraLayout(extras: []);
+    final layout = await ref.read(partnerExtraLayoutProvider.future);
+    if (!mounted) return;
     final res = await showIslandSheet<Set<String>?>(
       context: context,
       isScrollControlled: true,
@@ -144,6 +161,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
     if (res == null || !mounted) return;
     if (res.contains('new')) {
       final id = await openExtraEditor(context, ref);
+      if (id != null) await ref.read(partnerExtraLayoutProvider.future);
       if (id != null && mounted) setState(() => _groupLinks.add(linkFromKey(linkKey(extraId: id), 'group_includes')));
       if (mounted) await _editGroupIncludes();
       return;
@@ -209,6 +227,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
   }
 
   Future<void> _save() async {
+    if (!_loaded) return;
     setState(() => _tried = true);
     final price = _priceValue;
     if (_name.text.trim().isEmpty || price <= 0) return;
@@ -274,11 +293,6 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(partnerPackageLinksProvider);
-    ref.watch(partnerIngredientsProvider);
-    ref.watch(partnerItemIngredientsProvider);
-    ref.watch(partnerItemTargetsProvider);
-    _loadOnce();
     final layout = ref.watch(partnerExtraLayoutProvider).value;
     final threshold = ref.watch(partnerGroupThresholdProvider).value ?? 9;
     const red = Color(0xFFC8553D);
@@ -343,7 +357,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
                   const MenuCaps('Por'),
                   SplitPills(
                     labels: const ['pessoa', 'peça'],
-                    selected: _unit == 'unit' ? 1 : 0,
+                    selected: switch (_unit) { 'person' => 0, 'unit' => 1, _ => -1 },
                     onSelect: (i) => setState(() => _unit = i == 1 ? 'unit' : 'person'),
                     height: 52,
                   ),
@@ -452,6 +466,7 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
           ],
         ),
         StickyActionBar(
+          note: _loadFailed ? 'Não deu para ler o que o menu inclui. Volta e abre outra vez.' : (widget.first ? 'Os clientes veem logo na tua página' : null),
           button: widget.first
               ? PillButton(_busy ? 'A guardar…' : 'Guardar menu e avançar', onPressed: _busy ? null : _save)
               : Row(children: [
@@ -459,9 +474,8 @@ class _MenuEditorScreenState extends ConsumerState<MenuEditorScreen> {
                     Expanded(child: DangerOutlineButton('Apagar menu', onPressed: _busy ? null : _delete)),
                     const SizedBox(width: 10),
                   ],
-                  Expanded(child: PillButton(_busy ? 'A guardar…' : (_editing ? 'Guardar' : 'Guardar menu'), onPressed: _busy ? null : _save)),
+                  Expanded(child: PillButton(_busy ? 'A guardar…' : (_editing ? 'Guardar' : 'Guardar menu'), onPressed: _busy || !_loaded ? null : _save)),
                 ]),
-          note: widget.first ? 'Os clientes veem logo na tua página' : null,
         ),
       ]),
     );

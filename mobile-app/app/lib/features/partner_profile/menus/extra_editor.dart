@@ -45,6 +45,7 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
   double _target = 70;
   bool _costChanged = false;
   bool _loaded = false;
+  bool _loadFailed = false;
   bool _tried = false;
   bool _busy = false;
 
@@ -52,6 +53,11 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
   void initState() {
     super.initState();
     if (!_editing && widget.section != null) _places = [placementOfKey(widget.section!)];
+    if (_editing) {
+      Future.microtask(_load);
+    } else {
+      _loaded = true;
+    }
   }
 
   @override
@@ -61,23 +67,28 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
     super.dispose();
   }
 
-  void _loadOnce(ExtraLayout? layout) {
-    if (_loaded) return;
-    if (!_editing) {
-      _loaded = true;
-      return;
+  /// Lê onde está, os menus que o incluem e o custo (só ao editar). Até
+  /// chegarem, o «Guardar» fica apagado.
+  Future<void> _load() async {
+    try {
+      final layout = await ref.read(partnerExtraLayoutProvider.future);
+      final links = await ref.read(partnerPackageLinksProvider.future);
+      final ingredients = await ref.read(partnerIngredientsProvider.future);
+      final items = await ref.read(partnerItemIngredientsProvider.future);
+      final targets = await ref.read(partnerItemTargetsProvider.future);
+      if (!mounted) return;
+      setState(() {
+        _places = layout.placementsOf(_e!.id);
+        _inc = [for (final l in links) if (l.extraId == _e!.id && l.relation == 'includes') l];
+        _grp = [for (final l in links) if (l.extraId == _e!.id && l.relation == 'group_includes') l];
+        _cost = costLinesFor(extraId: _e!.id, ingredients: ingredients, items: items);
+        _target = targets[_e!.id] ?? 70;
+        _loaded = true;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
     }
-    final links = ref.read(partnerPackageLinksProvider).value;
-    final ingredients = ref.read(partnerIngredientsProvider).value;
-    final items = ref.read(partnerItemIngredientsProvider).value;
-    final targets = ref.read(partnerItemTargetsProvider).value;
-    if (layout == null || links == null || ingredients == null || items == null || targets == null) return;
-    _places = layout.placementsOf(_e!.id);
-    _inc = [for (final l in links) if (l.extraId == _e!.id && l.relation == 'includes') l];
-    _grp = [for (final l in links) if (l.extraId == _e!.id && l.relation == 'group_includes') l];
-    _cost = costLinesFor(extraId: _e!.id, ingredients: ingredients, items: items);
-    _target = targets[_e!.id] ?? 70;
-    _loaded = true;
   }
 
   String _menusValue(List<PackageLink> links, List<ServicePackage> packages, {required String empty}) {
@@ -86,7 +97,8 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
     return names.length == 1 ? names.first : '${names.length} menus';
   }
 
-  double get _vat => _e?.vatRate ?? (ref.read(partnerExtraLayoutProvider).value?.vatForPlacements(_places) ?? 13);
+  /// O IVA vai pela secção (bebidas 23 %, o resto 13 %) e muda com ela.
+  double get _vat => ref.read(partnerExtraLayoutProvider).value?.vatForPlacements(_places) ?? _e?.vatRate ?? 13;
 
   Future<void> _pickSection() async {
     final r = await showSectionPicker(context, selected: _places);
@@ -168,19 +180,20 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
   }
 
   Future<void> _save() async {
+    if (!_loaded) return;
     setState(() => _tried = true);
     final price = parseEuros(_price.text);
     if (_name.text.trim().isEmpty || price == null || _places.isEmpty) return;
-    final layout = ref.read(partnerExtraLayoutProvider).value ?? const ExtraLayout(extras: []);
     setState(() => _busy = true);
     try {
+      final layout = await ref.read(partnerExtraLayoutProvider.future);
       final id = await saveExtra(
         id: _e?.id,
         name: _name.text.trim(),
         price: price,
         legacySection: layout.legacySection(_places),
         imageUrl: _image,
-        vatRate: _e?.vatRate ?? layout.vatForPlacements(_places),
+        vatRate: layout.vatForPlacements(_places),
         position: _e?.position ?? layout.extras.length,
       );
       await setExtraPlacements(id, [for (final p in _places) ExtraPlacement(extraId: id, base: p.base, groupId: p.groupId)]);
@@ -207,11 +220,6 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final layout = ref.watch(partnerExtraLayoutProvider).value;
-    ref.watch(partnerPackageLinksProvider);
-    ref.watch(partnerIngredientsProvider);
-    ref.watch(partnerItemIngredientsProvider);
-    ref.watch(partnerItemTargetsProvider);
-    _loadOnce(layout);
     final packages = ref.watch(partnerPricingProvider).value?.packages ?? const <ServicePackage>[];
     final price = parseEuros(_price.text);
     const red = Color(0xFFC8553D);
@@ -279,12 +287,13 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
           ],
         ),
         StickyActionBar(
+          note: _loadFailed ? 'Não deu para ler este extra. Volta e abre outra vez.' : null,
           button: Row(children: [
             if (_editing) ...[
               Expanded(child: DangerOutlineButton('Apagar extra', onPressed: _busy ? null : _delete)),
               const SizedBox(width: 10),
             ],
-            Expanded(child: PillButton(_busy ? 'A guardar…' : (_editing ? 'Guardar' : 'Juntar extra'), onPressed: _busy ? null : _save)),
+            Expanded(child: PillButton(_busy ? 'A guardar…' : (_editing ? 'Guardar' : 'Juntar extra'), onPressed: _busy || !_loaded ? null : _save)),
           ]),
         ),
       ]),

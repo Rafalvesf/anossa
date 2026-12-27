@@ -88,6 +88,52 @@ class ExtraLayout {
     return g != null && g.isPart && g.parentId == sectionId;
   }
 
+  /// O extra vem incluído no menu [packageId]? (o mesmo do
+  /// `extra_included_in` do 269: o extra, a secção fixa ou a secção / parte;
+  /// o «inclui também» só nos grupos).
+  bool includedIn(String extraId, String packageId, List<PackageLink> links, {bool isGroup = false}) {
+    final ps = placementsOf(extraId);
+    for (final l in links) {
+      if (l.packageId != packageId) continue;
+      if (!(l.relation == 'includes' || (isGroup && l.relation == 'group_includes'))) continue;
+      if (l.extraId == extraId) return true;
+      for (final p in ps) {
+        final g = group(p.groupId);
+        if (l.base != null && (p.base == l.base || g?.base == l.base)) return true;
+        if (l.groupId != null && (p.groupId == l.groupId || g?.parentId == l.groupId)) return true;
+      }
+    }
+    return false;
+  }
+
+  /// O menu como os clientes o veem: as linhas escritas mais os extras (ou
+  /// secções) ligados no «O que inclui» e no «Não inclui».
+  ServicePackage resolveForClients(ServicePackage p, List<PackageLink> links) {
+    String nameOf(PackageLink l) {
+      if (l.extraId != null) return extras.where((e) => e.id == l.extraId).firstOrNull?.name ?? '';
+      if (l.base != null) return baseLabel(l.base!);
+      return group(l.groupId)?.name ?? '';
+    }
+
+    final inc = [for (final l in links) if (l.packageId == p.id && l.relation == 'includes') nameOf(l)].where((n) => n.isNotEmpty).toList();
+    final exc = [for (final l in links) if (l.packageId == p.id && l.relation == 'excludes') nameOf(l)].where((n) => n.isNotEmpty).toList();
+    if (inc.isEmpty && exc.isEmpty) return p;
+    final excLines = [for (final x in (p.excludes ?? '').split('\n')) if (x.trim().isNotEmpty) x.trim(), ...exc];
+    return p.copyWith(includes: [...p.includes, ...inc], excludes: excLines.isEmpty ? null : excLines.join(', '));
+  }
+
+  /// Os nomes do «inclui também» de um menu de grupo (16b′).
+  List<String> groupIncludesNames(String packageId, List<PackageLink> links) => [
+        for (final l in links)
+          if (l.packageId == packageId && l.relation == 'group_includes')
+            if (l.extraId != null)
+              extras.where((e) => e.id == l.extraId).firstOrNull?.name ?? ''
+            else if (l.base != null)
+              baseLabel(l.base!)
+            else
+              group(l.groupId)?.name ?? '',
+      ].where((n) => n.isNotEmpty).toList();
+
   /// As secções por ordem, com os extras soltos e os de cada parte.
   /// [hideEmpty]: as vazias (também as fixas) não aparecem — o que os
   /// clientes veem.

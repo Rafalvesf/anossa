@@ -452,9 +452,11 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
     final bookable = ref.watch(_partnerBookableEventsProvider(partner.id)).maybeWhen(data: (l) => l, orElse: () => null);
     final canReserve = !pub && !widget.selectionMode && bookable != null && bookable.isNotEmpty;
     final summary = ref.watch(publicReviewSummaryForPartnerProvider(partner.id));
+    // Os «só para grupos» (269) não aparecem na página: só os grupos os
+    // veem, ao escolher os menus da reserva.
     final packages = ref
         .watch(partnerPackagesForProvider(partner.id))
-        .maybeWhen(data: (p) => p, orElse: () => const <ServicePackage>[]);
+        .maybeWhen(data: (p) => [for (final x in p) if (!x.groupOnly) x], orElse: () => const <ServicePackage>[]);
     final extras = ref
         .watch(partnerExtrasForProvider(partner.id))
         .maybeWhen(data: (e) => e, orElse: () => const <ServiceExtra>[]);
