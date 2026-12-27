@@ -282,10 +282,9 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Tem álcool ou é refrigerante?', style: kMenuName),
-                      Text(
-                          'IVA a ${restaurantVat(region, full: true).round()} %; o resto das bebidas fica a ${restaurantVat(region).round()} %. Só conta para a tua margem.',
-                          style: kMenuMeta),
+                      const Text('Tem álcool?', style: kMenuName),
+                      if (_fullVat)
+                        Text('Fica com IVA a ${restaurantVat(region, full: true).round()} %.', style: kMenuMeta),
                     ]),
                   ),
                   const SizedBox(width: 8),
