@@ -9,7 +9,10 @@ import 'snappy_tap.dart';
 class TabCount extends StatelessWidget {
   final int count;
   final bool active;
-  const TabCount(this.count, {super.key, this.active = false});
+
+  /// Apagado («Passados» por escolher): cinzento `#F2F2F2` com o número `#A19D98`.
+  final bool faint;
+  const TabCount(this.count, {super.key, this.active = false, this.faint = false});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -18,7 +21,7 @@ class TabCount extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? AppTheme.action : AppTheme.green100,
+          color: active ? AppTheme.action : (faint ? AppTheme.inset : AppTheme.green100),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(count > 99 ? '99+' : '$count',
@@ -26,7 +29,7 @@ class TabCount extends StatelessWidget {
                 fontSize: 12,
                 height: 1,
                 fontWeight: FontWeight.w700,
-                color: active ? Colors.white : AppTheme.green900,
+                color: active ? Colors.white : (faint ? const Color(0xFFA19D98) : AppTheme.green900),
                 fontFeatures: const [FontFeature.tabularFigures()])),
       );
 }
@@ -62,7 +65,11 @@ class LineTabs extends StatefulWidget {
   /// A escolhida um pouco maior (16) e a verde, com o traço verde (pedido
   /// 2026-12-14: categorias e Empresas / Lojas dos Parceiros).
   final bool accent;
-  const LineTabs({super.key, required this.tabs, required this.selected, required this.onSelect, this.margin = AppTheme.screenMargin, this.accent = false});
+
+  /// Espaço entre nomes com mais de 3 abas (32 nas categorias; 20 em Meus
+  /// eventos, como no mockup).
+  final double gap;
+  const LineTabs({super.key, required this.tabs, required this.selected, required this.onSelect, this.margin = AppTheme.screenMargin, this.accent = false, this.gap = 32});
 
   /// Quantas abas se veem de uma vez.
   static const maxVisible = 3;
@@ -168,7 +175,7 @@ class _LineTabsState extends State<LineTabs> {
           // começa na margem 20, há sempre 32 entre cada nome e a fila vai até
           // à borda do ecrã, com a 4.ª cortada no canto direito.
           if (n > LineTabs.maxVisible) {
-            const g = 32.0;
+            final g = widget.gap;
             final pStarts = <double>[];
             final pSlots = <double>[];
             final kids = <Widget>[];
@@ -176,16 +183,22 @@ class _LineTabsState extends State<LineTabs> {
             for (final (i, t) in widget.tabs.indexed) {
               if (i > 0) {
                 kids.add(t.divider
-                    ? const SizedBox(
-                        width: g,
-                        child: Center(child: SizedBox(width: 1, height: 20, child: ColoredBox(color: AppTheme.line))))
-                    : const SizedBox(width: g));
+                    ? SizedBox(
+                        width: g * 2 + 1.5,
+                        child: const Center(child: SizedBox(width: 1.5, height: 18, child: ColoredBox(color: Color(0xFFCFCFCF)))))
+                    : SizedBox(width: g));
+                if (t.divider) px += g + 1.5;
                 px += g;
               }
               pStarts.add(px);
               pSlots.add(widths[i]);
               px += widths[i];
-              kids.add(_Tab(tab: t, on: i == widget.selected, accent: widget.accent, onTap: () => widget.onSelect(i)));
+              // A largura medida no tamanho maior: escolher (14 → 16) não
+              // empurra as seguintes.
+              kids.add(ConstrainedBox(
+                constraints: BoxConstraints(minWidth: widths[i]),
+                child: Center(widthFactor: 1, child: _Tab(tab: t, on: i == widget.selected, accent: widget.accent, onTap: () => widget.onSelect(i))),
+              ));
             }
             _starts = pStarts;
             _widths = pSlots;
@@ -259,7 +272,7 @@ class _Tab extends StatelessWidget {
                 ),
                 child: Text(tab.label),
               ),
-              if (tab.count > 0) ...[const SizedBox(width: 6), TabCount(tab.count, active: on)],
+              if (tab.count > 0) ...[const SizedBox(width: 6), TabCount(tab.count, active: on, faint: tab.faint && !on)],
             ]),
           ),
         ),
