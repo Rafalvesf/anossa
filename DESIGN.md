@@ -1345,7 +1345,7 @@ Muito semelhante ao painel do convidado (§6.4), com as mesmas peças.
   246): quem reserva escolhe o menu dele e de quem traz e **paga logo** a
   sua parte (cada convite paga o seu; o organizador, por quem paga), até **2
   dias antes** do jantar (pedido 2026-12-26, migração 266; antes 3). A tarefa de escolher e pagar aparece logo (não espera pelos
-  6 dias). **Avisos: 7 dias antes, 3 dias antes e no último dia.** Quem não paga até lá **sai da reserva** e os outros vão na mesma; se ninguém pagar, a reserva cancela. Trocar o menu continua até 12 h antes (igual ou mais caro, paga-se a diferença).
+  6 dias). **Avisos: 7 dias antes, 3 dias antes e no último dia.** Quem não paga até lá **sai da reserva** e os outros vão na mesma; se ninguém pagar, a reserva cancela. Trocar o menu continua até 12 h antes (igual ou mais caro, paga-se a diferença). **Os extras ficam abertos depois disso** (pedido 2026-12-27, mockup 25): passadas as 12 h, o menu fecha mas as entradas, bebidas e sobremesas ainda se juntam até à hora da reserva, e pagam-se logo; depois, à mesa, pede-se pelo QR.
 - **O que o restaurante recebe** (pedido 2026-12-27, mockups 29c, 34, 40): nas contas do parceiro, «Taxa da À Nossa! (plano Base)» com o valor já calculado pela regra do plano em cada pagamento (Starter 1 € + 4 %; Base, Plus e Pro 2 % + 0,50 €, ou + 1 € abaixo de 15 €); cancelado depois das 48 h, «A tua parte (20 %)» menos essa taxa.
 - **Cancelar depois de pagar** (pedidos 2026-11-28 e 2026-12-07,
   migração 252): **com sinal**, nas primeiras 48 h o sinal volta todo;
