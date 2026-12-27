@@ -34,14 +34,18 @@ class CostLine {
       );
 }
 
-double costOf(List<CostLine> lines) => lines.fold(0.0, (s, l) => s + l.cost);
+/// O custo por dose, aos cêntimos (as contas da margem usam o que se mostra).
+double costOf(List<CostLine> lines) => _cents(lines.fold(0.0, (s, l) => s + l.cost));
+
+/// Aos cêntimos, com folga para os erros da vírgula (7,50 × 0,03 = 0,23).
+double _cents(double v) => ((v * 100) + (v >= 0 ? 1e-6 : -1e-6)).round() / 100;
 
 String _num(double v, {int digits = 2}) {
   final s = v.toStringAsFixed(digits);
   return s.contains('.') ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '').replaceAll('.', ',') : s;
 }
 
-String eurosCents(double v) => euros(v, cents: true);
+String eurosCents(double v) => euros(_cents(v), cents: true);
 
 /// «180 g», «30 ml», «1», «1/5».
 String qtyLabel(String unit, double qty) {

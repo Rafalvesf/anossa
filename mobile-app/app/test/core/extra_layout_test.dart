@@ -78,5 +78,16 @@ void main() {
     expect(qtyLabel('un', 1), '1');
     const lines = [CostLine(name: 'Bacalhau', unitPrice: 14, unit: 'kg', qty: 0.18)];
     expect(costOf(lines), closeTo(2.52, 1e-9));
+    // Menu Tasca (42c): 4,54 € por dose e 71 %.
+    const tasca = [
+      CostLine(name: 'Bacalhau', unitPrice: 14, unit: 'kg', qty: 0.18),
+      CostLine(name: 'Batata', unitPrice: 0.9, unit: 'kg', qty: 0.2),
+      CostLine(name: 'Azeite', unitPrice: 7.5, unit: 'l', qty: 0.03),
+      CostLine(name: 'Ovo', unitPrice: 0.25, unit: 'un', qty: 1),
+      CostLine(name: 'Vinho', unitPrice: 6.8, unit: 'un', qty: 0.2),
+    ];
+    expect(costOf(tasca), closeTo(4.54, 1e-9));
+    expect(costSummary(tasca, 18, 13), '4,54\u00A0€ por dose, 71 %');
+    expect(eurosCents(0.225), '0,23\u00A0€');
   });
 }
