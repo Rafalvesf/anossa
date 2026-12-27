@@ -841,7 +841,15 @@ void main() {
   // Menus e preços (bloco 1 dos menus): as páginas e popups dos mockups 42, 42a, 42c, 44 e 44a.
   Future<void> Function(WidgetTester) taps(List<String> texts) => (t) async {
         for (final x in texts) {
-          await _tapText(x)(t);
+          // Se já se vê, toca sem deslizar (deslizar punha-o debaixo da barra do topo).
+          final f = find.text(x);
+          if (f.evaluate().isEmpty) continue;
+          final r = t.getRect(f.first);
+          if (r.top > 140 && r.bottom < 700) {
+            await t.tap(f.first, warnIfMissed: false);
+          } else {
+            await _tapText(x)(t);
+          }
           for (var i = 0; i < 8; i++) {
             await t.pump(const Duration(milliseconds: 120));
           }

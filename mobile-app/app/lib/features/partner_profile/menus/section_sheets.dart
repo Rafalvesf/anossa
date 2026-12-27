@@ -168,6 +168,7 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
     final sectionKeys = [for (final (k, _) in kExtraSections) 'b:$k', for (final g in l.customSections) 'g:${g.id}'];
     final chosen = [for (final k in _on) _labelOf(l, k).split(' › ').last];
     return MenuSheetFrame(
+      storageKey: _step,
       head: SheetHead(
         title: 'Secção',
         subtitle: 'Onde o extra aparece aos clientes. Escolhe a secção toda ou só uma parte. Toca na seta para ver as partes.',
@@ -257,6 +258,7 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
     String? deleteLabel,
   }) =>
       MenuSheetFrame(
+        storageKey: _step,
         head: SheetHead(title: title, subtitle: subtitle, onBack: _standalone ? null : _back),
         children: [
           MenuCaps(caps, top: 8),
@@ -321,6 +323,7 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
           ),
         );
     return MenuSheetFrame(
+      storageKey: _step,
       head: SheetHead(
         title: 'Editar secções',
         subtitle: 'Desliza para a esquerda para editar ou apagar, ou toca na secção. Entradas, Bebidas e Sobremesas ficam sempre (só o lápis).',
@@ -355,6 +358,7 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
     final g = fixed ? null : l.group(key.substring(2));
     if (!fixed && g == null) return _editAll(l);
     return MenuSheetFrame(
+      storageKey: _step,
       head: SheetHead(
         title: fixed ? label : g!.name,
         subtitle: fixed ? 'Fica sempre. O nome não muda; as partes, sim.' : 'Muda o nome, as partes ou apaga a secção.',
@@ -470,6 +474,7 @@ class _SectionsSheetState extends ConsumerState<_SectionsSheet> {
     final g = l.group(groupId);
     final options = [for (final (k, _) in kExtraSections) 'b:$k', for (final s in l.customSections) if (s.id != groupId) 'g:${s.id}'];
     return MenuSheetFrame(
+      storageKey: _step,
       head: SheetHead(
         title: 'Apagar ${g?.name ?? 'a secção'}?',
         subtitle: 'Tem ${_extras(_countIn(l, 'g:$groupId')).toLowerCase()}. Escolhe para que secção passam. Não dá para voltar atrás.',

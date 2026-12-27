@@ -179,6 +179,7 @@ class _IncludesSheetState extends State<_IncludesSheet> {
           ]),
         );
     return MenuSheetFrame(
+      storageKey: 'includes-${widget.relation}',
       head: SheetHead(title: widget.title, subtitle: widget.subtitle),
       children: [
         for (final (i, l) in _lines.indexed) row(name: l, meta: 'Escrito por ti', onRemove: () => setState(() => _lines.removeAt(i))),
@@ -281,6 +282,7 @@ class _ExtrasPickerState extends State<ExtrasPicker> {
           ),
         );
     return MenuSheetFrame(
+      storageKey: 'extras-picker',
       head: SheetHead(title: widget.title, subtitle: widget.subtitle, onBack: widget.onBack),
       children: [
         for (final s in sections) ...[

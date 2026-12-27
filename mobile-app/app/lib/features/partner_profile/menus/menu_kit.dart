@@ -322,7 +322,10 @@ class MenuSheetFrame extends StatelessWidget {
   final Widget head;
   final List<Widget> children;
   final Widget? bottom;
-  const MenuSheetFrame({super.key, required this.head, required this.children, this.bottom});
+
+  /// Nome do passo: ao voltar a ele, a lista fica onde estava (nunca no topo).
+  final String? storageKey;
+  const MenuSheetFrame({super.key, required this.head, required this.children, this.bottom, this.storageKey});
   @override
   Widget build(BuildContext context) => SafeArea(
         top: false,
@@ -333,6 +336,7 @@ class MenuSheetFrame extends StatelessWidget {
             const SizedBox(height: 12),
             Flexible(
               child: SingleChildScrollView(
+                key: storageKey == null ? null : PageStorageKey<String>('menu-sheet-$storageKey'),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
               ),
             ),
