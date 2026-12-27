@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import '../../../shared/widgets/count_badge.dart' show WithCount;
 import '../../../shared/widgets/first_run_tour.dart' show TourAnchor;
 import 'package:copo_dagua_app/shared/hero_icons.dart';
 import 'package:copo_dagua_app/shared/utils_clipboard.dart';
@@ -28,7 +29,7 @@ import '../../../core/auth/auth_controller.dart';
 import '../../../core/events/events_providers.dart';
 import '../../../core/events/external_events.dart';
 import 'external_event_screen.dart' show ExternalEventPhoto, externalEventPrice;
-import '../../../core/home/home_providers.dart' show coupleBookingsProvider, pendingProposalsProvider;
+import '../../../core/home/home_providers.dart' show coupleBookingsProvider, pendingProposalsProvider, payDueCountProvider;
 import '../../../core/guest_home/event_tables.dart' show EventTable, myEventTablesProvider;
 import '../../../core/guest_home/guest_home_providers.dart';
 import '../../../core/models/models.dart';
@@ -337,9 +338,10 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
           LineTab('A seguir', count: nextCards.length),
           LineTab('Organizo', count: ownNext.length),
           LineTab('Convidado', count: guestNext.length),
-          const LineTab('Passados'),
+          LineTab('Passados', count: pastLines.length, divider: true, faint: true),
         ],
         selected: _mineTab,
+        gap: 20,
         onSelect: (i) => setState(() => _mineTab = i),
       ),
       const SizedBox(height: 16),
@@ -586,7 +588,10 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
                         const TourAnchor(id: 'bell', child: PartnerNotificationBell()),
                         const Spacer(),
                         if (organizer) ...[
-                          V2RoundButton(icon: Hi.shoppingBag, tooltip: 'Reservas', onTap: () => context.push('/bookings')),
+                          WithCount(
+                            count: ref.watch(payDueCountProvider),
+                            child: V2RoundButton(icon: Hi.shoppingCart, tooltip: 'Reservas', onTap: () => context.push('/bookings')),
+                          ),
                           const SizedBox(width: 10),
                           V2RoundButton(icon: Hi.plus, tooltip: 'Criar um evento', onTap: () => context.push('/novo-evento')),
                         ],

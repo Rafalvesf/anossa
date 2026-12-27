@@ -460,3 +460,16 @@ final coupleSupportTicketsProvider = FutureProvider<List<SupportTicket>>((
       .map((r) => SupportTicket.fromRow(r as Map<String, dynamic>))
       .toList();
 });
+
+/// Quantos pagamentos estão por fazer (o número no carrinho de Meus eventos,
+/// pedido 2026-12-27): os mesmos do «Por pagar» das Reservas.
+final payDueCountProvider = Provider<int>((ref) {
+  final list = ref.watch(coupleBookingsProvider).value ?? const <CoupleBooking>[];
+  var n = 0;
+  for (final b in list) {
+    if (b.status == BookingStatus.recusado) continue;
+    if (b.pendingDepositPaymentId != null) n++;
+    if (b.pendingFinalPaymentId != null) n++;
+  }
+  return n;
+});
