@@ -1,4 +1,3 @@
-import 'package:copo_dagua_app/shared/widgets/top_fade.dart';
 import 'package:flutter/material.dart';
 import 'package:copo_dagua_app/shared/hero_icons.dart';
 
@@ -331,9 +330,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
             ),
           ),
           Expanded(
-            // O esbatido do topo por cima das mensagens (2026-12-27).
-            child: Stack(children: [
-              Positioned.fill(child: ColoredBox(
+            child: ColoredBox(
             color: const Color(0xFFF2F2F2),
             child: chat.loading && chat.messages.isEmpty
                 ? const SkeletonChat()
@@ -399,9 +396,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                     ).reversed.toList(),
                   ),
                   ),
-            )),
-              const Positioned(top: 0, left: 0, right: 0, child: TopFade()),
-            ]),
+            ),
           ),
           ColoredBox(color: const Color(0xFFF2F2F2), child: _pendingTray(chat.messages)),
           ColoredBox(color: const Color(0xFFF2F2F2), child: ChatTypingLine(typing)),
