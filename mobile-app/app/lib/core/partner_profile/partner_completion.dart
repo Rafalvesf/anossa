@@ -91,7 +91,7 @@ final partnerCompletionProvider = FutureProvider<PartnerCompletion?>((ref) async
       .select('id')
       .eq('partner_id', id)
       .eq('media_type', 'image');
-  final packages = await supabase.from('partner_service_packages').select('id').eq('partner_id', id);
+  final packages = await supabase.from('partner_service_packages').select('id').eq('partner_id', id).isFilter('archived_at', null);
   String? tax;
   try {
     final v = await supabase.from('partner_verification').select('tax_id').eq('partner_id', id).maybeSingle();

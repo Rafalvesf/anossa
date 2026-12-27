@@ -36,7 +36,7 @@ final partnersProvider = FutureProvider.family<List<Partner>, String?>((
 const _partnerColumns =
     'id, business_name, description, cover_photo_url, service_areas, nationwide, '
     'pricing_mode, average_quote_price, featured, created_at, years_experience, max_travel_distance_km, website_url, instagram_url, '
-    'partner_service_packages(price, is_starting_price), '
+    'partner_service_packages(price, is_starting_price, archived_at), '
     'partner_profile_categories(partner_categories(label_pt, slug))';
 
 /// Valor de referência de quem só trabalha por orçamento (migração 203).
@@ -94,9 +94,10 @@ Partner _partnerFromRow(Map<String, dynamic> row) {
 
   final packages = (row['partner_service_packages'] as List?) ?? const [];
   double? startingPrice;
-  if (row['pricing_mode'] == 'packages' && packages.isNotEmpty) {
-    startingPrice = packages
-        .map((p) => ((p as Map<String, dynamic>)['price'] as num).toDouble())
+  final live = [for (final p in packages) if ((p as Map<String, dynamic>)['archived_at'] == null) p];
+  if (row['pricing_mode'] == 'packages' && live.isNotEmpty) {
+    startingPrice = live
+        .map((p) => (p['price'] as num).toDouble())
         .reduce((a, b) => a < b ? a : b);
   }
 
@@ -197,6 +198,7 @@ final partnerPackagesForProvider =
           .from('partner_service_packages')
           .select()
           .eq('partner_id', partnerId)
+          .isFilter('archived_at', null)
           .order('position', ascending: true);
       return rows.map(ServicePackage.fromRow).toList();
     });
@@ -210,6 +212,7 @@ final partnerExtrasForProvider =
             .from('partner_service_extras')
             .select()
             .eq('partner_id', partnerId)
+            .isFilter('archived_at', null)
             .order('position', ascending: true);
         return rows.map(ServiceExtra.fromRow).toList();
       } catch (_) {

@@ -276,8 +276,8 @@ final _myPageCountsProvider = FutureProvider.autoDispose<({int menus, int extras
   final id = ref.watch(authControllerProvider.select((s) => s.profile?.id));
   if (id == null) return (menus: 0, extras: 0, photos: 0, hours: null);
   try {
-    final menus = await supabase.from('partner_service_packages').select('id').eq('partner_id', id);
-    final extras = await supabase.from('partner_service_extras').select('id').eq('partner_id', id);
+    final menus = await supabase.from('partner_service_packages').select('id').eq('partner_id', id).isFilter('archived_at', null);
+    final extras = await supabase.from('partner_service_extras').select('id').eq('partner_id', id).isFilter('archived_at', null);
     final photos = await supabase.from('partner_portfolio_items').select('id').eq('partner_id', id).eq('media_type', 'image');
     final row = await supabase.from('partner_profiles').select('opening_hours').eq('id', id).maybeSingle();
     return (
