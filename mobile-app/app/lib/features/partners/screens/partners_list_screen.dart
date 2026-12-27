@@ -1,3 +1,4 @@
+import '../../../shared/widgets/my_avatar.dart';
 import '../../../shared/widgets/pay_alert_card.dart' show SoftPill, SoftTone;
 import '../../../shared/widgets/see_more.dart';
 import '../../../shared/widgets/sponsored_ads.dart';
@@ -271,6 +272,8 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                         spacing: 8,
                         runSpacing: 0,
                         children: [
+                      // A minha foto 36 antes da zona (mockups 2026-12-27).
+                      const MyAvatar36(),
                       SnappyTap(
                     onTap: () => _showLocationPicker(locationOptions),
                     semanticLabel: 'Escolher a zona',
@@ -289,6 +292,8 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink),
                           ),
                         ),
+                        const SizedBox(width: 4),
+                        const Icon(Hi.chevronRight, size: 14, color: AppTheme.ink),
                       ]),
                     ),
                   ),
@@ -331,7 +336,7 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                       // A mesma pesquisa do Explorar (pedido 2026-12-19):
                       // cinzenta, sem linha, cantos 6, 48.
                       Expanded(
-                        child: SearchPill(controller: _search, hint: 'Espaços, fotografia, flores…'),
+                        child: SearchPill(controller: _search, hint: 'Procurar parceiros'),
                       ),
                       const SizedBox(width: 10),
                       SnappyTap(
