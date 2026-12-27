@@ -865,7 +865,7 @@ export const MIGRATIONS: PendingMigration[] = [
     file: "270_tarefa_faturacao.sql",
     date: "2026-12-27",
     title: "Tarefa IMPORTANTE: faturação",
-    what: "Junta ao «Pendentes» a tarefa da faturação: programa certificado ligado à app para a fatura da taxa de serviço, os dados da empresa e o que confirmar com o contabilista. Não muda mais nada.",
+    what: "Junta ao «Pendentes» a tarefa da faturação: a conta e os segredos do InvoiceXpress (a ligação já existe), os dados da empresa e o que confirmar com o contabilista. Não muda mais nada.",
     check: { kind: "marker", id: "270" },
   },
 ];
