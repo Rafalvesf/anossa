@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import 'v2_kit.dart' show kPhotoIconShadows;
+import 'v2_kit.dart' show PhotoIconBox;
 import '../hero_icons.dart';
 
 /// Posição do scroll sem rebentar quando, por um instante, a lista antiga e a
@@ -119,7 +119,11 @@ class _ScrollAwareBackButtonState extends State<ScrollAwareBackButton> {
             turns: scrolled ? 0.25 : 0,
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOut,
-            child: Icon(Hi.chevronLeft, size: 24, color: widget.imageExtent > 0 ? Colors.white : AppTheme.ink, shadows: widget.imageExtent > 0 ? kPhotoIconShadows : null),
+            // Sobre a foto, o quadrado verde a 75 % (regra 2026-12-26);
+            // depois de a passar, o ícone preto sozinho.
+            child: widget.imageExtent > 0 && _offset < widget.imageExtent
+                ? const PhotoIconBox(Hi.chevronLeft)
+                : const Icon(Hi.chevronLeft, size: 24, color: AppTheme.ink),
           ),
         ),
       ),

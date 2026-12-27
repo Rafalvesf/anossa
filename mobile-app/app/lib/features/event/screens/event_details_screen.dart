@@ -25,13 +25,14 @@ import '../../../core/events/event_pass.dart' show GuestSection, GuestSections, 
 import '../../../shared/text_case.dart';
 import '../../../core/auth/auth_controller.dart';
 import '../../../shared/widgets/alert_outline.dart';
-import 'package:copo_dagua_app/shared/widgets/v2_kit.dart' show V2Avatar, kPhotoIconShadows;
+import 'package:copo_dagua_app/shared/widgets/v2_kit.dart' show V2Avatar, PhotoIconBox;
 import '../../../shared/widgets/pay_alert_card.dart';
 import '../../../shared/widgets/app_progress.dart' show AppProgressBar;
 import '../../../shared/widgets/search_pill.dart';
 import '../../../shared/widgets/section_frame.dart';
 import '../../../shared/widgets/line_tabs.dart' show LineTab, LineTabs;
-import '../../../shared/widgets/reduced_top_bar.dart';
+import '../../../shared/widgets/dash_locked_top.dart';
+import '../../guest_home/widgets/guest_home_sections.dart' show GuestPlaceCard;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -136,6 +137,9 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   // (DESIGN.md §6) lê o scroll e sobe ao topo por ele.
   final ScrollController _scroll = ScrollController();
 
+  /// O topo preso partilha as abas e o resumo do painel (pedido 2026-12-27).
+  final _locked = DashLockedBridge();
+
   /// Secções do painel, para os atalhos do topo reduzido (pedido 2026-11-22).
   final Map<String, GlobalKey> _sectionKeys = {
     for (final k in const ['todo', 'program', 'numbers', 'bookings', 'invite', 'manage']) k: GlobalKey(),
@@ -187,6 +191,7 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
     _layoutPager?.dispose();
     _colorPager?.dispose();
     _scroll.dispose();
+    _locked.dispose();
     super.dispose();
   }
 
@@ -237,47 +242,42 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
             behavior: HitTestBehavior.translucent,
             onLongPress: _startEditing,
             // Sem o desvanecer branco em cima e em baixo (pedido 2026-11-22).
-            child: _PageBody(event: event, layout: layout, controller: _scroll, sectionKeys: _sectionKeys),
+            child: _PageBody(event: event, layout: layout, controller: _scroll, sectionKeys: _sectionKeys, locked: _locked),
           ),
         ),
-        // Topo reduzido como nos parceiros (pedido 2026-11-22): a barra
-        // branca com a capa, o nome e a data, e os atalhos para as secções.
+        // Topo preso (pedido 2026-12-27, mockup «Animação a descer e a
+        // subir»; DESIGN.md §0): ao descer, a capa passa e fica a barra
+        // branca com a capa quadrada, o título, a caixa do dia e as abas.
         Positioned(
           left: 0,
           right: 0,
           top: 0,
-          child: ReducedTopBar(
-            scroll: _scroll,
-            showAfter: layout == MenuLayout.classic ? 210 : 110,
-            thumb: hasCover
-                ? Image.network(event.coverPhotoUrlCacheBusted!, fit: BoxFit.cover,
-                    errorBuilder: (context, error, stack) => V2Avatar(capFirst(event.displayNames), size: 32), frameBuilder: skeletonImageFrame)
-                : V2Avatar(capFirst(event.displayNames), size: 32),
-            // A capa escurecida por trás da barra (pedido 2026-11-23).
-            background: hasCover
-                ? Image.network(event.coverPhotoUrlCacheBusted!, fit: BoxFit.cover,
-                    errorBuilder: (context, error, stack) => const ColoredBox(color: Color(0xFF3A3733)), frameBuilder: skeletonImageFrame)
-                : const ColoredBox(color: Color(0xFF3A3733)),
-            title: capFirst(event.displayNames),
-            meta: [
-              event.eventType.label,
-              if (event.eventDate != null) formatShortDatePt(event.eventDate!),
-            ].join(', '),
-            actions: [
-              ReducedTopAction(Hi.chatBubbleOvalLeft,
-                  label: 'Grupo do evento',
-                  onTap: () => _openEventGroup(context, ref, event.id),
-                  count: ref.watch(eventGroupUnreadProvider(event.id)).value ?? 0),
-              ReducedTopAction(Hi.share, label: 'Partilhar o convite', onTap: () => shareEventInvite(context, event)),
-              ReducedTopAction(Hi.ellipsisHorizontal, label: 'Mais opções', onTap: () => _openMore(context, ref, event)),
-            ],
-            sections: [
-              ('Para fazer', _sectionKeys['todo']!),
-              ('Programa', _sectionKeys['program']!),
-              ('Números', _sectionKeys['numbers']!),
-              ('Reservas', _sectionKeys['bookings']!),
-              ('Convite', _sectionKeys['invite']!),
-            ],
+          child: ValueListenableBuilder<DashLockedData?>(
+            valueListenable: _locked.data,
+            builder: (context, data, _) {
+              if (data == null) return const SizedBox.shrink();
+              return ValueListenableBuilder<List<LineTab>>(
+                valueListenable: _locked.tabs,
+                builder: (context, tabs, _) => ValueListenableBuilder<int>(
+                  valueListenable: _locked.selected,
+                  builder: (context, sel, _) => DashLockedTop(
+                    scroll: _scroll,
+                    collapseAt: layout == MenuLayout.classic ? 200 : 110,
+                    data: data,
+                    tabs: tabs,
+                    selected: sel,
+                    tabsKey: _locked.tabsKey,
+                    onSelect: (i) => _locked.select.value = i,
+                    actions: [
+                      DashLockedAction(Hi.chatBubbleOvalLeft, 'Grupo do evento', () => _openEventGroup(context, ref, event.id),
+                          count: ref.watch(eventGroupUnreadProvider(event.id)).value ?? 0),
+                      DashLockedAction(Hi.share, 'Partilhar o convite', () => shareEventInvite(context, event)),
+                      DashLockedAction(Hi.ellipsisHorizontal, 'Mais opções', () => _openMore(context, ref, event)),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ),
         // Seta fixa de voltar: nos eventos é sempre «voltar», não roda para ↑
@@ -289,7 +289,7 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
             controller: _scroll,
             onBack: () => leave(context),
             backLabel: 'Voltar a Eventos',
-            imageExtent: layout == MenuLayout.classic && hasCover ? 214 : 0,
+            imageExtent: layout == MenuLayout.classic && hasCover ? 150 : 0,
             rotate: false,
           ),
         ),
@@ -556,7 +556,8 @@ class _PageBody extends ConsumerWidget {
   final bool scrollable;
   final ScrollController? controller;
   final Map<String, GlobalKey>? sectionKeys;
-  const _PageBody({required this.event, required this.layout, this.scrollable = true, this.controller, this.sectionKeys});
+  final DashLockedBridge? locked;
+  const _PageBody({required this.event, required this.layout, this.scrollable = true, this.controller, this.sectionKeys, this.locked});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -593,7 +594,7 @@ class _PageBody extends ConsumerWidget {
       // para fazer, sugestões, programa, números, reservas, convite e gerir.
       // As tarefas pré-feitas («Próximos passos») e o carrossel de
       // sugestões de parceiros saíram.
-      _OrgBody(event: event, sectionKeys: sectionKeys, overlapCover: classic),
+      _OrgBody(event: event, sectionKeys: sectionKeys, overlapCover: classic, locked: locked),
     ];
     final padding = EdgeInsets.fromLTRB(0, classic ? 0 : 40 + MediaQuery.paddingOf(context).top, 0, 140);
     if (!scrollable) {
@@ -2283,7 +2284,7 @@ class _MinimalTopState extends ConsumerState<_MinimalTop> {
           width: 44,
           height: 44,
           alignment: Alignment.center,
-          child: Icon(icon, size: 24, color: Colors.white, shadows: kPhotoIconShadows),
+          child: PhotoIconBox(icon),
         ),
       ),
     );
@@ -2305,7 +2306,7 @@ class _MinimalTopState extends ConsumerState<_MinimalTop> {
     // local passam para o cartão.
     return ClipRect(
       child: SizedBox(
-        height: 280 + inset,
+        height: 200 + inset,
         child: Stack(fit: StackFit.expand, children: [
           SnappyTap(
             onTap: _uploading ? null : _pickBanner,
@@ -2615,7 +2616,8 @@ class _OrgBody extends ConsumerStatefulWidget {
 
   /// O resumo entra 48 na capa (proposta A, pedido 2026-12-14).
   final bool overlapCover;
-  const _OrgBody({required this.event, this.sectionKeys, this.overlapCover = false});
+  final DashLockedBridge? locked;
+  const _OrgBody({required this.event, this.sectionKeys, this.overlapCover = false, this.locked});
 
   @override
   ConsumerState<_OrgBody> createState() => _OrgBodyState();
@@ -2635,9 +2637,18 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
     setState(() => _tab = t);
   }
 
+  // Toque nas abas presas do topo.
+  void _onLockedSelect() {
+    final i = widget.locked?.select.value;
+    if (i == null || !mounted) return;
+    widget.locked!.select.value = null;
+    setState(() => _tab = i);
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.locked?.select.addListener(_onLockedSelect);
     orgPanelRequest.addListener(_onPanelRequest);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onPanelRequest());
   }
@@ -2645,6 +2656,7 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
   @override
   void dispose() {
     orgPanelRequest.removeListener(_onPanelRequest);
+    widget.locked?.select.removeListener(_onLockedSelect);
     // Sem painel, sem o «Convidar» fixo.
     WidgetsBinding.instance.addPostFrameCallback((_) => orgPanelTab.value = 0);
     super.dispose();
@@ -2865,6 +2877,29 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
     if (orgPanelTab.value != tab) {
       WidgetsBinding.instance.addPostFrameCallback((_) => orgPanelTab.value = tab);
     }
+    final locked = widget.locked;
+    if (locked != null) {
+      final topBigLocked = (label == 'Faltam' || label == 'Foi há') ? '$big ${unit.split(',').first}' : big;
+      final data = DashLockedData(
+        thumb: _SqThumb(w.coverPhotoUrlCacheBusted, capFirst(w.displayNames), size: 52),
+        title: capFirst(w.displayNames),
+        meta: (w.venue?.isNotEmpty == true ? w.venue : w.location) ?? '',
+        date: w.eventDate,
+        when: DashLockedTop.whenLine(w.eventDate, info?.ceremonyTime),
+        line2: [
+          '$label ${topBigLocked.toLowerCase()}'.trim(),
+          if (who != null && guests.isNotEmpty) who[0].toLowerCase() + who.substring(1),
+        ].join(', '),
+        button: onChange == null ? null : change,
+        onButton: onChange,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        locked.data.value = data;
+        locked.tabs.value = tabs;
+        locked.selected.value = tab;
+      });
+    }
     Widget padded(List<Widget> children) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenMargin),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
@@ -2896,6 +2931,11 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
               DashPhotos(onOpen: () => context.push('/gallery'), urls: [for (final p in photos) p.imageUrl], count: photos.length),
             ]),
         ]));
+        // «Como chegar» no Resumo (pedido 2026-12-27, mockup «Resumo do
+        // organizador»), antes dos parceiros em destaque.
+        if (!isPast) {
+          content.add(padded([GuestPlaceCard.fields(eventId: w.id, venue: w.venue, location: w.location)]));
+        }
         // Parceiros em destaque no fim (pedido do Rafael, 2026-11-22).
         if (!isPast) content.add(_Suggestions(event: w));
       case 'convidados':
@@ -2912,7 +2952,7 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         padded(summary),
         const SizedBox(height: 16),
-        LineTabs(tabs: tabs, selected: tab, onSelect: (i) => setState(() => _tab = i)),
+        KeyedSubtree(key: widget.locked?.tabsKey, child: LineTabs(tabs: tabs, selected: tab, onSelect: (i) => setState(() => _tab = i))),
         ...content,
       ]),
     );

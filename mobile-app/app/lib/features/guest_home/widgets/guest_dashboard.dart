@@ -92,7 +92,7 @@ class DashCover extends StatelessWidget {
     return ClipRRect(
       borderRadius: overlap ? BorderRadius.zero : const BorderRadius.vertical(bottom: Radius.circular(40)),
       child: SizedBox(
-        height: (overlap ? 280 : 260) + inset,
+        height: (overlap ? 200 : 260) + inset,
         child: Stack(fit: StackFit.expand, children: [
           photo == null
               ? const ColoredBox(color: Color(0xFF8E7A62))
