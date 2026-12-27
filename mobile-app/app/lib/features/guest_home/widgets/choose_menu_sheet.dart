@@ -64,6 +64,21 @@ class _Pick {
 }
 
 /// «Pão e azeitonas e jarro de sangria».
+/// Separa a descrição do menu da linha «+ extras, só nos grupos» (16b′),
+/// que se mostra à parte, verde 900 13.
+const kGroupLineMark = '\u0001';
+
+/// A descrição e a linha dos grupos, para as linhas dos menus.
+Widget menuMetaText(String meta, {int? maxLines}) {
+  final parts = meta.split(kGroupLineMark);
+  const style = TextStyle(fontSize: 13, color: AppTheme.inkMuted);
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+    if (parts.first.trim().isNotEmpty) Text(parts.first.trim(), maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis, style: style),
+    if (parts.length > 1)
+      Text(parts[1], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF263B2D))),
+  ]);
+}
+
 String joinGroupNames(List<String> n) => n.length == 1 ? n.first : '${n.sublist(0, n.length - 1).join(', ')} e ${n.last}';
 
 /// «Escolher e pagar» / «Escolher os menus» (pedido do Rafael, 2026-11-22;
@@ -105,7 +120,7 @@ Future<void> chooseMenuAndPay(BuildContext context, WidgetRef ref, String eventI
       packages = [
         for (final p in packages)
           if (layout.groupIncludesNames(p.id, links) case final names when names.isNotEmpty)
-            p.copyWith(description: [if (p.description.trim().isNotEmpty) p.description.trim(), '+ ${joinGroupNames(names)}, só nos grupos'].join('. '))
+            p.copyWith(description: '${p.description.trim()}$kGroupLineMark+ ${joinGroupNames(names)}, só nos grupos')
           else
             p,
       ];
@@ -439,7 +454,7 @@ class _QtyRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
               if (meta != null && meta!.isNotEmpty)
-                Text(meta!, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                menuMetaText(meta!),
               Text('$price por pessoa', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
             ]),
           ),
@@ -488,9 +503,7 @@ class _Row extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                  if (meta?.isNotEmpty == true)
-                    Text(meta!, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                  if (meta?.isNotEmpty == true) menuMetaText(meta!, maxLines: 2),
                 ]),
               ),
               const SizedBox(width: 10),

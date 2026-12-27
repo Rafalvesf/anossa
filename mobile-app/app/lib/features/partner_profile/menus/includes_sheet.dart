@@ -319,11 +319,23 @@ class ItemThumb extends StatelessWidget {
   final double size;
   const ItemThumb({super.key, required this.url, required this.size});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    // Sem foto (mockup 08): o quadrado cinzento reto com «Foto», sem sombra.
+    if (url == null || url!.isEmpty) {
+      return Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: AppTheme.inset, borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
-        clipBehavior: Clip.antiAlias,
-        child: url == null || url!.isEmpty ? null : SizedNetworkImage(url!, width: size, height: size, fit: BoxFit.cover),
+        color: AppTheme.inset,
+        alignment: Alignment.center,
+        child: const Text('Foto', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.inkMuted)),
       );
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: AppTheme.inset, borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+      clipBehavior: Clip.antiAlias,
+      child: SizedNetworkImage(url!, width: size, height: size, fit: BoxFit.cover),
+    );
+  }
 }
