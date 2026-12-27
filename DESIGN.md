@@ -37,7 +37,7 @@ antigos ainda falam de pílulas e círculos pretos).
   «Mensagem» / «Editar perfil» / «Partilhar perfil» com altura **40**. **Dentro da barra fixa de baixo** (cantos 35, interior 12) o botão leva **cantos 23**, a mesma curva da barra (pedido 2026-12-26).
 - **Títulos de secção grossos** (`BigTitle`, `line_tabs.dart`): em
   maiúsculas, Louis George Café negrito engrossado com o traço da mesma cor e
-  as letras juntas — **30** no Explorar («PARA TI», «HOJE»), **22** nas outras
+  as letras juntas — **22** em todo o lado, também no Explorar («PARA TI», «HOJE»; pedido 2026-12-27, antes 30) e nas outras
   abas («ORGANIZAS», «CONVIDADO», «POR LER», «ANTES»; notificações «HOJE»,
   «ESTA SEMANA»). **Sem número** nos títulos de secção («Vai a», «Galeria»).
 - **Abas com traço** (`LineTabs`): escolher entre vistas de uma página
