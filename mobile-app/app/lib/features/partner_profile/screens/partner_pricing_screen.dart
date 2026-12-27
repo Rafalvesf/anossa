@@ -124,6 +124,10 @@ class _PartnerPricingScreenState extends ConsumerState<PartnerPricingScreen> {
           title: e.name,
           price: '${priceLabel(e.price)}${e.priceUnit == 'person' ? ' p/ pessoa' : ''}',
           last: false,
+          // Bebida sem tipo (mockup 08): a margem precisa do IVA certo.
+          warn: e.drinkKind == null && (ref.read(partnerExtraLayoutProvider).value?.inDrinks(ref.read(partnerExtraLayoutProvider).value!.placementsOf(e.id)) ?? false)
+              ? 'Escolher o tipo de bebida'
+              : null,
           onTap: _busy ? null : () => _editExtra(extra: e),
         ),
       );
@@ -336,7 +340,10 @@ class _ItemRow extends StatelessWidget {
   final String? unit;
   final bool last;
   final VoidCallback? onTap;
-  const _ItemRow({required this.photo, required this.size, required this.title, this.sub, required this.price, this.unit, required this.last, required this.onTap});
+
+  /// Pílula suave amarela por baixo do nome (p.ex. «Escolher o tipo de bebida»).
+  final String? warn;
+  const _ItemRow({required this.photo, required this.size, required this.title, this.sub, required this.price, this.unit, required this.last, required this.onTap, this.warn});
 
   @override
   Widget build(BuildContext context) => SnappyTap(
@@ -353,6 +360,14 @@ class _ItemRow extends StatelessWidget {
                 if (sub != null && sub!.trim().isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: _meta),
+                ],
+                if (warn != null) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xFFFDF1DC), borderRadius: BorderRadius.circular(4)),
+                    child: Text(warn!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00))),
+                  ),
                 ],
               ]),
             ),

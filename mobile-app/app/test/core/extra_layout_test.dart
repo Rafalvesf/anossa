@@ -98,4 +98,21 @@ void main() {
     expect(costSummary(tasca, 18, 13), '4,54\u00A0€ por dose, 71 %');
     expect(eurosCents(0.225), '0,23\u00A0€');
   });
+
+  test('tipo de bebida: sugestão pelo nome e IVA', () {
+    expect(suggestDrinkKind('Vinho da casa, copo'), 'alcohol');
+    expect(suggestDrinkKind('Jarro de sangria'), 'alcohol');
+    expect(suggestDrinkKind('Coca-Cola'), 'soft');
+    expect(suggestDrinkKind('Ice Tea de limão'), 'soft');
+    expect(suggestDrinkKind('Água das Pedras'), 'other');
+    expect(suggestDrinkKind('Sumo de laranja natural'), 'other');
+    expect(suggestDrinkKind('Bica'), isNull);
+    const vinho = ServiceExtra(id: 'v', partnerId: 'p', name: 'Vinho', price: 3, drinkKind: 'alcohol');
+    const cola = ServiceExtra(id: 'c', partnerId: 'p', name: 'Cola', price: 2, drinkKind: 'soft');
+    const agua = ServiceExtra(id: 'a', partnerId: 'p', name: 'Água', price: 1, drinkKind: 'other');
+    expect(vinho.fullVat && cola.fullVat, isTrue);
+    expect(agua.fullVat, isFalse);
+    expect(restaurantVat('continente', full: cola.fullVat), 23);
+    expect(restaurantVat('madeira', full: agua.fullVat), 12);
+  });
 }

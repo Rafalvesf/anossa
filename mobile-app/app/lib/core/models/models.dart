@@ -1277,8 +1277,10 @@ class ServiceExtra {
   final DateTime? archivedAt;
   final double vatRate;
 
-  /// 269: bebida com álcool ou refrigerante (IVA na taxa normal).
-  final bool fullVat;
+  /// 269: o tipo de bebida (`drink_kind`): 'alcohol' e 'soft' (refrigerante)
+  /// levam a taxa normal; 'other' a intermédia; null = por escolher.
+  final String? drinkKind;
+  bool get fullVat => drinkKind == 'alcohol' || drinkKind == 'soft';
 
   const ServiceExtra({
     required this.id,
@@ -1293,7 +1295,7 @@ class ServiceExtra {
     this.imageUrl,
     this.archivedAt,
     this.vatRate = 13,
-    this.fullVat = false,
+    this.drinkKind,
   });
 
   bool get archived => archivedAt != null;
@@ -1313,7 +1315,7 @@ class ServiceExtra {
         imageUrl: (row['image_url'] as String?)?.trim().isEmpty == true ? null : row['image_url'] as String?,
         archivedAt: DateTime.tryParse('${row['archived_at'] ?? ''}'),
         vatRate: (row['vat_rate'] as num?)?.toDouble() ?? 13,
-        fullVat: row['full_vat'] as bool? ?? false,
+        drinkKind: row['drink_kind'] as String?,
       );
 }
 
@@ -1479,6 +1481,35 @@ double restaurantVat(String region, {bool full = false}) => switch (region) {
       'acores' => full ? 16 : 9,
       _ => full ? 23 : 13,
     };
+
+/// Tipos de bebida (269, mockup 44d): com álcool e refrigerantes levam a taxa
+/// normal; a água (com ou sem gás), os sumos, os néctares, o café, o chá e o
+/// leite, a intermédia (verba 3.1 da Lista II do CIVA, desde 2024).
+const drinkKinds = ['alcohol', 'soft', 'other'];
+
+String drinkKindLabel(String k) => switch (k) {
+      'alcohol' => 'Com álcool',
+      'soft' => 'Refrigerante',
+      _ => 'Outra bebida',
+    };
+
+/// Sugestão pelo nome, para o restaurante só confirmar (null = sem pista).
+String? suggestDrinkKind(String name) {
+  final n = name.toLowerCase();
+  bool has(List<String> w) => w.any((x) => RegExp('(^|[^a-zà-ú])$x').hasMatch(n));
+  if (has(['vinho', 'cerveja', 'imperial', 'fino', 'sangria', 'gin', 'vodka', 'whisky', 'rum', 'licor', 'ginja', 'porto', 'moscatel',
+    'espumante', 'champanhe', 'cocktail', 'caipirinha', 'mojito', 'aguardente', 'bagaço', 'martini', 'sidra', 'irish'])) {
+    return 'alcohol';
+  }
+  if (has(['coca', 'cola', 'pepsi', 'sumol', 'fanta', 'sprite', '7up', 'ice tea', 'iced tea', 'red bull', 'refrigerante',
+    'energética', 'tónica', 'schweppes', 'guaraná'])) {
+    return 'soft';
+  }
+  if (has(['água', 'agua', 'café', 'cafe', 'chá', 'cha', 'leite', 'sumo', 'néctar', 'nectar', 'limonada', 'galão', 'meia de leite'])) {
+    return 'other';
+  }
+  return null;
+}
 
 /// A região do IVA pelo código postal (Madeira 9000–9499, Açores 9500–9999)
 /// ou, sem ele, pelo nome da região.

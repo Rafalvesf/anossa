@@ -14,7 +14,8 @@
 --   * IVA por menu e extra (`vat_rate`), para a margem sem IVA: a taxa
 --     intermédia (13 % no Continente, 12 % na Madeira, 9 % nos Açores) e a
 --     normal (23 / 22 / 16 %) só nas bebidas com álcool e refrigerantes
---     (`full_vat`, «Tem álcool ou é refrigerante?» no extra). A região sai
+--     (`drink_kind`, «Que bebida é?» no extra: 'alcohol', 'soft' ou
+--     'other'; vazio = por escolher). A região sai
 --     do código postal do restaurante; a app grava a taxa ao guardar.
 --   * Secções criadas e partes (`partner_extra_groups`): Entradas, Bebidas
 --     e Sobremesas ficam sempre; «Outros» passa a uma secção criada com o
@@ -62,7 +63,11 @@ exception when duplicate_object then null; end $$;
 alter table public.partner_service_extras
   add column if not exists archived_at timestamptz,
   add column if not exists vat_rate numeric(4,2) not null default 13,
-  add column if not exists full_vat boolean not null default false;
+  add column if not exists drink_kind text;
+do $$ begin
+  alter table public.partner_service_extras add constraint partner_service_extras_drink_kind_check
+    check (drink_kind is null or drink_kind in ('alcohol', 'soft', 'other'));
+exception when duplicate_object then null; end $$;
 do $$ begin
   alter table public.partner_service_extras add constraint partner_service_extras_vat_check
     check (vat_rate in (0, 4, 5, 6, 9, 12, 13, 16, 22, 23));

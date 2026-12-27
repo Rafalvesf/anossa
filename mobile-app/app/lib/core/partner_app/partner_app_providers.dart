@@ -1180,7 +1180,7 @@ Future<String> saveExtra({
   required String legacySection,
   String? imageUrl,
   double vatRate = 13,
-  bool fullVat = false,
+  String? drinkKind,
   int position = 0,
   List<String> details = const [],
   String priceUnit = 'total',
@@ -1192,7 +1192,7 @@ Future<String> saveExtra({
     'section': legacySection,
     'image_url': imageUrl,
     'vat_rate': vatRate,
-    'full_vat': fullVat,
+    'drink_kind': drinkKind,
     'updated_at': DateTime.now().toIso8601String(),
   };
   if (id != null) {

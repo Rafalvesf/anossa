@@ -38,7 +38,7 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
   late final _name = TextEditingController(text: _e?.name ?? '');
   late final _price = TextEditingController(text: _e == null ? '' : eurosField(_e!.price));
   late String? _image = _e?.imageUrl;
-  late bool _fullVat = _e?.fullVat ?? false;
+  late String? _drinkKind = _e?.drinkKind;
   List<ExtraPlacement> _places = [];
   List<PackageLink> _inc = [];
   List<PackageLink> _grp = [];
@@ -102,7 +102,26 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
 
   /// O IVA (só para a margem): a taxa normal nas bebidas com álcool e nos
   /// refrigerantes, a intermédia no resto; a região sai do código postal.
-  double get _vat => restaurantVat(ref.read(partnerVatRegionProvider).value ?? 'continente', full: _isDrink && _fullVat);
+  double get _vat => restaurantVat(ref.read(partnerVatRegionProvider).value ?? 'continente', full: _isDrink && _fullKind);
+
+  bool get _fullKind => _drinkKind == 'alcohol' || _drinkKind == 'soft';
+
+  /// «Que bebida é?» (mockup 44d): obrigatório nas Bebidas, para a margem
+  /// sair com o IVA certo. Vem já sugerido pelo nome; o restaurante confirma.
+  Future<void> _pickDrinkKind() async {
+    final region = ref.read(partnerVatRegionProvider).value ?? 'continente';
+    final r = await showIslandSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _DrinkKindSheet(
+        name: _name.text.trim(),
+        selected: _drinkKind ?? suggestDrinkKind(_name.text),
+        normal: restaurantVat(region, full: true).round(),
+        reduced: restaurantVat(region).round(),
+      ),
+    );
+    if (r != null && mounted) setState(() => _drinkKind = r);
+  }
 
   Future<void> _pickSection() async {
     final r = await showSectionPicker(context, selected: _places);
@@ -187,7 +206,8 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
     if (!_loaded) return;
     setState(() => _tried = true);
     final price = parseEuros(_price.text);
-    if (_name.text.trim().isEmpty || price == null || _places.isEmpty) return;
+    final drinks = ref.read(partnerExtraLayoutProvider).value?.inDrinks(_places) ?? false;
+    if (_name.text.trim().isEmpty || price == null || _places.isEmpty || (drinks && _drinkKind == null)) return;
     setState(() => _busy = true);
     try {
       final layout = await ref.read(partnerExtraLayoutProvider.future);
@@ -198,7 +218,7 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
         legacySection: layout.legacySection(_places),
         imageUrl: _image,
         vatRate: _vat,
-        fullVat: layout.inDrinks(_places) && _fullVat,
+        drinkKind: layout.inDrinks(_places) ? _drinkKind : null,
         position: _e?.position ?? layout.extras.length,
       );
       await setExtraPlacements(id, [for (final p in _places) ExtraPlacement(extraId: id, base: p.base, groupId: p.groupId)]);
@@ -274,28 +294,21 @@ class _ExtraEditorScreenState extends ConsumerState<ExtraEditorScreen> {
             ),
             const SizedBox(height: 18),
             ChoiceRow(title: 'Secção', value: sectionValue, topLine: true, onTap: _pickSection),
-            // Só nas Bebidas (pedido 2026-12-27, mockup 44): o IVA da margem.
-            if (layout?.inDrinks(_places) ?? false)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.line))),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Tem álcool?', style: kMenuName),
-                      if (_fullVat)
-                        Text('Fica com IVA a ${restaurantVat(region, full: true).round()} %.', style: kMenuMeta),
-                    ]),
-                  ),
-                  const SizedBox(width: 8),
-                  Switch(
-                    value: _fullVat,
-                    onChanged: (v) => setState(() => _fullVat = v),
-                    activeTrackColor: AppTheme.action,
-                    activeThumbColor: Colors.white,
-                  ),
-                ]),
+            // Só nas Bebidas (pedido 2026-12-27, mockups 44 e 44d): o IVA da margem.
+            if (layout?.inDrinks(_places) ?? false) ...[
+              ChoiceRow(
+                title: 'Que bebida é?',
+                value: _drinkKind == null
+                    ? 'Escolher'
+                    : '${drinkKindLabel(_drinkKind!)}, IVA ${restaurantVat(region, full: _fullKind).round()} %',
+                onTap: _pickDrinkKind,
               ),
+              if (_tried && _drinkKind == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('Escolhe que bebida é.', style: TextStyle(fontSize: 13, color: red)),
+                ),
+            ],
             if (_tried && _places.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
@@ -431,4 +444,66 @@ class _MenusSheetState extends State<_MenusSheet> {
   }
 
   String _hours(double h) => h == h.roundToDouble() ? h.toStringAsFixed(0) : h.toStringAsFixed(1).replaceAll('.', ',');
+}
+
+
+/// «Que bebida é?» (mockup 44d): uma só escolha, com o IVA de cada uma.
+class _DrinkKindSheet extends StatefulWidget {
+  final String name;
+  final String? selected;
+  final int normal;
+  final int reduced;
+  const _DrinkKindSheet({required this.name, required this.selected, required this.normal, required this.reduced});
+  @override
+  State<_DrinkKindSheet> createState() => _DrinkKindSheetState();
+}
+
+class _DrinkKindSheetState extends State<_DrinkKindSheet> {
+  late String? _on = widget.selected;
+
+  String _meta(String k) => switch (k) {
+        'alcohol' => 'Vinho, cerveja, sangria, cocktails, licores, café com álcool. IVA a ${widget.normal} %.',
+        'soft' => 'Coca-Cola, Sumol, Ice Tea, 7Up, Fanta, bebidas energéticas. IVA a ${widget.normal} %.',
+        _ => 'Água, água com gás, sumo natural, néctar, café, chá, leite. IVA a ${widget.reduced} %.',
+      };
+
+  @override
+  Widget build(BuildContext context) => MenuSheetFrame(
+        head: SheetHead(
+          title: 'Que bebida é?',
+          subtitle: '${widget.name.isEmpty ? 'Esta bebida' : widget.name}. Escolhe para a margem sair certa.',
+        ),
+        children: [
+          for (final k in drinkKinds)
+            SnappyTap(
+              onTap: () => setState(() => _on = k),
+              semanticLabel: drinkKindLabel(k),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: k == drinkKinds.last ? null : const Border(bottom: BorderSide(color: AppTheme.line)),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(drinkKindLabel(k), style: kMenuName),
+                      const SizedBox(height: 2),
+                      Text(_meta(k), style: kMenuMeta),
+                    ]),
+                  ),
+                  const SizedBox(width: 12),
+                  CheckCircle(on: _on == k),
+                ]),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: AppTheme.inset, borderRadius: BorderRadius.circular(6)),
+            child: const Text('Na dúvida, vê como está no teu programa de faturação: tem de ser igual.', style: kMenuMeta),
+          ),
+        ],
+        bottom: SolidButton('Guardar', onPressed: _on == null ? null : () => Navigator.of(context).pop(_on)),
+      );
 }
