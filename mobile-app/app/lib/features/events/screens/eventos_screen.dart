@@ -1826,9 +1826,10 @@ class _SquareEventCard extends StatelessWidget {
           child: SizedBox(
             width: 150,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
+              Container(
                 width: 150,
                 height: 150,
+                decoration: const BoxDecoration(boxShadow: AppTheme.photoShadow),
                 child: Stack(fit: StackFit.expand, children: [
                   item.photo(),
                   Positioned(left: 8, top: 8, child: PhotoPill(item.dayTag)),

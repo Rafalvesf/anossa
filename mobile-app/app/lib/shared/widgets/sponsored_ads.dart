@@ -87,8 +87,10 @@ class SponsoredBanner extends StatelessWidget {
             label: 'Patrocinado: ${card.title}',
             child: SnappyTap(
               onTap: () => _openAd(context, card),
-              child: SizedBox(
+              child: Container(
                 height: 180,
+                // Sombra suave (regra 2026-12-27, AppTheme.photoShadow).
+                decoration: const BoxDecoration(boxShadow: AppTheme.photoShadow),
                 child: Stack(fit: StackFit.expand, children: [
                   _adPhoto(card),
                   const DecoratedBox(
@@ -157,9 +159,10 @@ class SponsoredSquareCard extends StatelessWidget {
             child: SizedBox(
               width: 150,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(
+                Container(
                   width: 150,
                   height: 150,
+                  decoration: const BoxDecoration(boxShadow: AppTheme.photoShadow),
                   child: Stack(fit: StackFit.expand, children: [
                     _adPhoto(card),
                     const Positioned(left: 8, top: 8, child: SponsoredTag()),

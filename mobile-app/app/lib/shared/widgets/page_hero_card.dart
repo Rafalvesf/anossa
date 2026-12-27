@@ -63,7 +63,10 @@ class HeroGreenCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SnappyTap(
       onTap: onTap,
-      child: ClipRSuperellipse(
+      // Sombra suave (regra 2026-12-27, AppTheme.photoShadow).
+      child: DecoratedBox(
+        decoration: const BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(6)), boxShadow: AppTheme.photoShadow),
+        child: ClipRSuperellipse(
         borderRadius: const BorderRadius.all(Radius.circular(6)),
         child: ColoredBox(
           color: AppTheme.action,
@@ -103,6 +106,7 @@ class HeroGreenCard extends StatelessWidget {
             ]),
           ),
         ),
+      ),
       ),
     );
   }
