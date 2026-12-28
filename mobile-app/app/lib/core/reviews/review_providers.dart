@@ -92,3 +92,71 @@ Future<void> updateReview(
   });
   ref.invalidate(reviewForBookingProvider(bookingId));
 }
+
+/// A minha avaliação deste parceiro (16g: «A TUA AVALIAÇÃO» no perfil), a
+/// mais recente; null se ainda não avaliei.
+final myReviewForPartnerProvider = FutureProvider.autoDispose.family<Review?, String>((ref, partnerId) async {
+  final me = supabase.auth.currentUser?.id;
+  if (me == null) return null;
+  try {
+    final row = await supabase
+        .from('reviews')
+        .select()
+        .eq('partner_id', partnerId)
+        .eq('couple_id', me)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    return row == null ? null : Review.fromRow(row);
+  } catch (_) {
+    return null;
+  }
+});
+
+/// O endereço público de uma foto de avaliação (balde `review-photos`).
+String reviewPhotoUrl(String path) => supabase.storage.from('review-photos').getPublicUrl(path);
+
+/// Avaliar com os 4 critérios e as fotos (migração 273).
+Future<void> saveReviewV2(
+  WidgetRef ref, {
+  required String bookingId,
+  required String partnerId,
+  String? reviewId,
+  required int food,
+  required int service,
+  required int ambience,
+  required int value,
+  String? comment,
+  List<String> photos = const [],
+}) async {
+  final params = {
+    'p_food': food,
+    'p_service': service,
+    'p_ambience': ambience,
+    'p_value': value,
+    'p_comment': comment,
+    'p_photos': photos,
+  };
+  if (reviewId == null) {
+    await supabase.rpc('submit_review_v2', params: {'p_booking_id': bookingId, ...params});
+  } else {
+    await supabase.rpc('update_review_v2', params: {'p_review_id': reviewId, ...params});
+  }
+  ref.invalidate(reviewForBookingProvider(bookingId));
+  ref.invalidate(publicReviewsForPartnerProvider(partnerId));
+  ref.invalidate(myReviewForPartnerProvider(partnerId));
+}
+
+/// Apagar a minha avaliação (50c): a nota deixa de contar e as fotos saem.
+Future<void> deleteMyReview(WidgetRef ref, {required String reviewId, required String bookingId, required String partnerId}) async {
+  final photos = await supabase.rpc('delete_review', params: {'p_review_id': reviewId});
+  final paths = [for (final p in (photos as List? ?? const [])) '$p'];
+  if (paths.isNotEmpty) {
+    try {
+      await supabase.storage.from('review-photos').remove([...paths, for (final p in paths) '$p.original']);
+    } catch (_) {}
+  }
+  ref.invalidate(reviewForBookingProvider(bookingId));
+  ref.invalidate(publicReviewsForPartnerProvider(partnerId));
+  ref.invalidate(myReviewForPartnerProvider(partnerId));
+}

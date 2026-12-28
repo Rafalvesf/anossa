@@ -1311,7 +1311,24 @@ class Review {
   final String? location;
   final int? estimatedGuests;
 
+  /// Os 4 critérios (migração 273): comida, atendimento, ambiente,
+  /// qualidade e preço; a média com casas (4,3) e até 6 fotos.
+  final int? food;
+  final int? service;
+  final int? ambience;
+  final int? value;
+  final double? average;
+  final List<String> photos;
+
+  bool get hasCriteria => food != null && service != null && ambience != null && value != null;
+
   const Review({
+    this.food,
+    this.service,
+    this.ambience,
+    this.value,
+    this.average,
+    this.photos = const [],
     required this.id,
     required this.bookingId,
     required this.partnerId,
@@ -1364,6 +1381,12 @@ class Review {
           : DateTime.parse(event!['wedding_date'] as String),
       location: event?['location'] as String?,
       estimatedGuests: event?['estimated_guests'] as int?,
+      food: (row['rating_food'] as num?)?.toInt(),
+      service: (row['rating_service'] as num?)?.toInt(),
+      ambience: (row['rating_ambience'] as num?)?.toInt(),
+      value: (row['rating_value'] as num?)?.toInt(),
+      average: (row['rating_avg'] as num?)?.toDouble(),
+      photos: [for (final p in (row['photos'] as List? ?? const [])) '$p'],
     );
   }
 }

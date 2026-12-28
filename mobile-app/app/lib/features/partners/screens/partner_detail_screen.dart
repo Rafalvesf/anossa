@@ -1074,6 +1074,8 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
     // Mockup (2026-11-20): «Experiência geral» com a nota grande e quantas
     // avaliações há de cada número de estrelas, em barras verdes.
     return SmoothSize(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // 16g: a minha avaliação em cima, com «Editar» (só para quem já foi).
+      _MyReviewBlock(partnerId: widget.partnerId),
       widget.title(
         count,
         count > 1 && !_all ? 'Ver todas ($count)' : null,
@@ -2239,6 +2241,79 @@ class _LockedBoxState extends ConsumerState<_LockedBox> {
           ),
         ),
         ],
+      ]),
+    );
+  }
+}
+
+
+/// «A TUA AVALIAÇÃO» no perfil do parceiro (mockup 16g, 2026-12-27): a minha
+/// foto e o nome, o evento e o mês, «Editar» com contorno 32, a nota, os 4
+/// critérios, o texto e as fotos. Só aparece a quem já avaliou.
+class _MyReviewBlock extends ConsumerWidget {
+  final String partnerId;
+  const _MyReviewBlock({required this.partnerId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = ref.watch(myReviewForPartnerProvider(partnerId)).value;
+    if (r == null) return const SizedBox.shrink();
+    final me = ref.watch(authControllerProvider.select((s) => s.profile));
+    const mo = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    final d = r.createdAt.toLocal();
+    final avg = r.average ?? r.rating.toDouble();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 24, AppTheme.screenMargin, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('A TUA AVALIAÇÃO', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+        const SizedBox(height: 12),
+        Row(children: [
+          V2Avatar(me?.fullName ?? '?', size: 40, imageUrl: me?.avatarUrl),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((me?.fullName ?? '').split(' ').first, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+              Text('${mo[d.month - 1]} ${d.year}', style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+            ]),
+          ),
+          SnappyTap(
+            onTap: () => context.push('/avaliar/${r.bookingId}?parceiro=$partnerId'),
+            child: Container(
+              height: 32,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: AppTheme.ink, width: 1.5)),
+              child: const Text('Editar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          const Icon(Hi.star, size: 14, color: AppTheme.ink),
+          const SizedBox(width: 3),
+          Text(avg.toStringAsFixed(1).replaceAll('.', ','), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+        ]),
+        if (r.hasCriteria)
+          Text('Comida ${r.food}, atendimento ${r.service}, ambiente ${r.ambience}, qualidade e preço ${r.value}',
+              style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+        if ((r.comment ?? '').isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(r.comment!, textAlign: TextAlign.justify, style: const TextStyle(fontSize: 14, height: 1.45, color: AppTheme.ink)),
+        ],
+        if (r.photos.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final p in r.photos)
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+                child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(reviewPhotoUrl(p), fit: BoxFit.cover)),
+              ),
+          ]),
+        ],
+        const SizedBox(height: 12),
+        const Divider(height: 1, thickness: 1, color: AppTheme.line),
       ]),
     );
   }
