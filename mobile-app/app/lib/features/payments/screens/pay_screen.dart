@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/billing/billing_details.dart';
 import '../../../core/home/home_providers.dart';
 import '../../../core/invites/invites.dart';
 import '../../../core/payments/payments.dart';
@@ -26,7 +27,7 @@ import '../../../shared/widgets/v2_kit.dart' show V2Avatar;
 import 'package:copo_dagua_app/shared/widgets/press_scale.dart';
 import '../../../shared/leave.dart';
 
-enum _Step { checking, select, loading, card, confirming, mbWayPhone, mbWayWaiting, multibanco, done }
+enum _Step { checking, select, nif, loading, card, confirming, mbWayPhone, mbWayWaiting, multibanco, done }
 
 /// Pagamento dentro da app. 2026-10-25 ("quero tudo feito na app"): o ecrã
 /// é todo desenhado pela app — nada de formulários da Stripe.
@@ -73,6 +74,57 @@ class _PayScreenState extends ConsumerState<PayScreen> {
   bool _deposit = false;
 
   PayArgs get a => widget.args;
+
+  // «NIF na fatura» (271, mockups 18c e 41f′): o NIF deste pagamento. Sem
+  // escolha, vale o dos dados de faturação da conta.
+  String? _nifChoice; // null (não mexeu), 'nif' ou 'none'
+  late final _nifCtl = TextEditingController();
+  bool _saveNif = true;
+  bool _nifTried = false;
+
+  String? get _accountNif => ref.read(billingDetailsProvider).value?.nif;
+  String? get _shownNif => _nifChoice == 'none' ? null : (_nifChoice == 'nif' ? _nifCtl.text.replaceAll(' ', '') : _accountNif);
+
+  static String _nifLabel(String n) => n.length == 9 ? '${n.substring(0, 3)} ${n.substring(3, 6)} ${n.substring(6)}' : n;
+
+  void _openNif() {
+    _nifCtl.text = _shownNif == null ? '' : _nifLabel(_shownNif!);
+    setState(() {
+      _nifTried = false;
+      _step = _Step.nif;
+    });
+  }
+
+  void _useNif() {
+    final n = _nifCtl.text.replaceAll(' ', '');
+    setState(() => _nifTried = true);
+    if (!isValidNif(n)) return;
+    setState(() {
+      _nifChoice = 'nif';
+      _step = _Step.select;
+    });
+  }
+
+  void _noNif() => setState(() {
+        _nifChoice = 'none';
+        _step = _Step.select;
+      });
+
+  /// Guarda o NIF escolhido neste pagamento (e, se pediu, na conta). Nunca
+  /// trava o pagamento: se falhar, a fatura usa os dados da conta.
+  Future<void> _saveNifChoice() async {
+    if (_nifChoice == null) return;
+    final n = _nifChoice == 'nif' ? _nifCtl.text.replaceAll(' ', '') : null;
+    try {
+      await supabase.rpc('set_payment_invoice_nif', params: {'p_payment_id': a.paymentId, 'p_nif': n});
+    } catch (_) {}
+    if (_saveNif && n != null && n != _accountNif) {
+      try {
+        // Mantém o nome que já lá estava (saveBillingDetails grava os dois).
+        await saveBillingDetails(ref, nif: n, name: ref.read(billingDetailsProvider).value?.name);
+      } catch (_) {}
+    }
+  }
 
   /// 191: sem sinal nesta categoria — paga-se tudo de uma vez.
   bool get _full => a.isBooking && a.kind == 'deposit' && (ref.watch(paymentIsFullProvider(a.paymentId)).value ?? false);
@@ -288,6 +340,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
       _step = _Step.confirming;
       _error = null;
     });
+    await _saveNifChoice();
     try {
       // Reservas (migração 181): primeiro o cartão, para a taxa de serviço
       // seguir o país do cartão (Reino Unido e fora da Europa pagam mais;
@@ -359,6 +412,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
     // servidor), não a genérica da janela do telemóvel (2026-11-25).
     var failed = false;
     final future = _stripe.payWallet(() async {
+      unawaited(_saveNifChoice());
       try {
         final info = await a.createIntent(PayMethod.wallet);
         _amountCents = info.amountCents;
@@ -472,6 +526,7 @@ class _PayScreenState extends ConsumerState<PayScreen> {
 
   String get _sheetTitle => switch (_step) {
         _Step.card || _Step.confirming => 'Pagar com cartão',
+        _Step.nif => 'NIF na fatura',
         _Step.mbWayPhone => 'MB WAY',
         _Step.mbWayWaiting => 'Aprova na app MB WAY',
         _Step.multibanco => 'Referência Multibanco',
@@ -547,6 +602,28 @@ class _PayScreenState extends ConsumerState<PayScreen> {
     );
   }
 
+
+  /// «NIF na fatura ›» (mockup 18c), por baixo dos métodos.
+  Widget _nifRow() {
+    final n = _shownNif;
+    return SnappyTap(
+      onTap: _openNif,
+      semanticLabel: 'NIF na fatura',
+      child: Container(
+        margin: const EdgeInsets.only(top: 16),
+        constraints: const BoxConstraints(minHeight: 56),
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppTheme.line), bottom: BorderSide(color: AppTheme.line))),
+        child: Row(children: [
+          const Text('NIF na fatura', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+          const Spacer(),
+          Text(n == null || n.isEmpty ? 'Sem NIF' : _nifLabel(n),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.inkMuted)),
+          const SizedBox(width: 6),
+          const Icon(Hi.chevronRight, size: 20, color: AppTheme.inkMuted),
+        ]),
+      ),
+    );
+  }
 
   Widget _partnerRow() {
     final name = a.partnerName.trim();
@@ -681,7 +758,57 @@ class _PayScreenState extends ConsumerState<PayScreen> {
           ),
           const SizedBox(height: 12),
           _totals(),
+          if (!_counter) _nifRow(),
           if (_error != null) ...[const SizedBox(height: 12), _ErrorNote(_error!)],
+        ];
+      case _Step.nif:
+        final bad = _nifTried && !isValidNif(_nifCtl.text.replaceAll(' ', ''));
+        return [
+          const Text('Para pores o teu NIF nas faturas deste pagamento.',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.inkMuted)),
+          const SizedBox(height: 18),
+          const Text('NIF', style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700, color: AppTheme.inkMuted)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _nifCtl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')), LengthLimitingTextInputFormatter(11)],
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.ink),
+            decoration: InputDecoration(hintText: '9 algarismos', errorText: bad ? 'Este NIF não é válido.' : null),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _useNif(),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppTheme.line), bottom: BorderSide(color: AppTheme.line))),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Guardar para a próxima', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  SizedBox(height: 2),
+                  Text('Fica na tua conta. Mudas quando quiseres.',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.inkMuted)),
+                ]),
+              ),
+              Switch(
+                value: _saveNif,
+                onChanged: (v) => setState(() => _saveNif = v),
+                activeTrackColor: AppTheme.action,
+                activeThumbColor: Colors.white,
+              ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: AppTheme.inset, borderRadius: BorderRadius.circular(6)),
+            child: Text(
+              '${a.partnerName.trim().isEmpty ? 'O restaurante' : a.partnerName.trim()} põe-no na fatura da refeição e a À Nossa! na da taxa de serviço.',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.inkMuted),
+            ),
+          ),
         ];
       case _Step.card:
       case _Step.confirming:
@@ -819,11 +946,17 @@ class _PayScreenState extends ConsumerState<PayScreen> {
               ]),
               if (!_counter) const SizedBox(height: 8),
               if (!_counter)
-                const Row(children: [
-                Text('Fatura', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.inkMuted)),
-                Spacer(),
-                Text('Enviada por email', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-              ]),
+                SnappyTap(
+                  onTap: () => context.push('/comprovativo/${a.paymentId}'),
+                  semanticLabel: 'Ver comprovativo',
+                  child: const Row(children: [
+                    Text('Comprovativo', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.inkMuted)),
+                    Spacer(),
+                    Text('Ver', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                    SizedBox(width: 4),
+                    Icon(Hi.chevronRight, size: 18, color: AppTheme.inkMuted),
+                  ]),
+                ),
             ]),
           ),
         ];
@@ -868,6 +1001,18 @@ class _PayScreenState extends ConsumerState<PayScreen> {
         }
         extras.add(const _SecureNote('Pagamento seguro pela Stripe, dentro da app.'));
         if (a.isBooking) extras.add(_CancelNote(paymentId: a.paymentId, deposit: a.kind == 'deposit' && !_full));
+      case _Step.nif:
+        button = _SheetButton(label: 'Usar este NIF', onTap: _useNif);
+        extras.add(Center(
+          child: SnappyTap(
+            onTap: _noNif,
+            semanticLabel: 'Sem NIF',
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+              child: Text('Sem NIF', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.inkMuted)),
+            ),
+          ),
+        ));
       case _Step.card:
         button = _SheetButton(label: a.actionLabel ?? 'Pagar $_amountLabel', onTap: _cardMounted && _card.complete ? _payCard : null);
         extras.add(const _SecureNote('O número do cartão vai direto para a Stripe.'));

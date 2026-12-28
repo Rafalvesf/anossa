@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../shared/money.dart';
 import 'exports.dart';
+import '../payments/payment_receipt.dart';
 
 /// PDF e Excel dos relatórios. Importado com `deferred as` em
 /// `shared/widgets/export_card.dart`: estas bibliotecas só são
@@ -324,3 +325,88 @@ Future<void> deliverFile(Uint8List bytes, String name, String mime) async {
 String reportFileName(ReportData r, String ext) => '${_slug('a-nossa ${r.title} ${r.owner}')}-${_stamp()}.$ext';
 const pdfMime = 'application/pdf';
 const xlsxMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/// PDF do comprovativo (mockup 41h′, A4): quem recebeu, quem pagou, o que
+/// pagou, o total com a taxa e «Este documento não é uma fatura».
+Future<Uint8List> paymentProofPdf(PaymentReceipt r) async {
+  final doc = pw.Document(theme: await _pdfTheme());
+  const caps = pw.TextStyle(fontSize: 9, color: _muted, letterSpacing: 1.6);
+  String two(int n) => n.toString().padLeft(2, '0');
+  final paid = r.paidAt;
+  final when = paid == null ? '' : '${_d(paid)}, ${two(paid.hour)}:${two(paid.minute)}';
+  pw.Widget col(String t, List<String> lines) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Text(t, style: caps),
+        pw.SizedBox(height: 3),
+        for (var i = 0; i < lines.length; i++)
+          pw.Text(lines[i], style: i == 0 ? pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold) : const pw.TextStyle(fontSize: 10, color: _muted)),
+      ]);
+  pw.Widget kv(String k, String v, {bool bold = false, double size = 11}) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 6),
+        child: pw.Row(children: [
+          pw.Text(k, style: const pw.TextStyle(fontSize: 10, color: _muted)),
+          pw.Spacer(),
+          pw.Text(v, style: pw.TextStyle(fontSize: size, fontWeight: bold ? pw.FontWeight.bold : null)),
+        ]),
+      );
+  doc.addPage(pw.Page(
+    pageFormat: PdfPageFormat.a4,
+    margin: const pw.EdgeInsets.all(40),
+    build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Text('À Nossa!', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: _green)),
+        pw.Spacer(),
+        pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+          pw.Text('COMPROVATIVO DE PAGAMENTO', style: caps),
+          pw.Text(r.reference, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+        ]),
+      ]),
+      pw.SizedBox(height: 24),
+      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Expanded(child: col('RESTAURANTE', [r.partnerName, if (r.partnerAddress.isNotEmpty) r.partnerAddress])),
+        pw.Expanded(
+          child: col('QUEM PAGOU', [
+            r.payerName.isEmpty ? 'Cliente' : r.payerName,
+            r.nif == null ? 'Sem NIF' : 'NIF ${nifLabel(r.nif!)}',
+            if (when.isNotEmpty) when,
+          ]),
+        ),
+      ]),
+      pw.SizedBox(height: 16),
+      pw.Divider(color: const PdfColor.fromInt(0xFFCFCFCF), thickness: 1.5),
+      pw.SizedBox(height: 10),
+      pw.Text('O QUE PAGASTE', style: caps),
+      kv(r.kindLabel, _e(r.amount)),
+      pw.Divider(color: const PdfColor.fromInt(0xFFE3E3E3), thickness: 0.8),
+      kv('Total da refeição', _e(r.amount), bold: true),
+      pw.Divider(color: const PdfColor.fromInt(0xFFCFCFCF), thickness: 1.5),
+      kv('TOTAL PAGO', _e(r.total), bold: true, size: 16),
+      if ((r.serviceFee ?? 0) > 0)
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text('Inclui ${_e(r.serviceFee!)} de taxa de serviço', style: const pw.TextStyle(fontSize: 10, color: _muted)),
+        ),
+      if (r.refunded > 0)
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text('Devolvido: ${_e(r.refunded)}', style: const pw.TextStyle(fontSize: 10, color: _muted)),
+        ),
+      pw.SizedBox(height: 24),
+      pw.Container(
+        padding: const pw.EdgeInsets.all(12),
+        decoration: pw.BoxDecoration(color: const PdfColor.fromInt(0xFFF2F2F2), borderRadius: pw.BorderRadius.circular(6)),
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text('Este documento não é uma fatura.', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 3),
+          pw.Text(
+            'A fatura da refeição (${_e(r.amount)}) é passada por ${r.partnerName.isEmpty ? 'o restaurante' : r.partnerName}.'
+            '${(r.serviceFee ?? 0) > 0 ? ' A fatura da taxa de serviço (${_e(r.serviceFee!)}) é passada pela À Nossa! e está na app.' : ''}',
+            style: const pw.TextStyle(fontSize: 10, color: _muted),
+          ),
+        ]),
+      ),
+      pw.Spacer(),
+      pw.Text('anossa.online', style: const pw.TextStyle(fontSize: 9, color: _muted)),
+    ]),
+  ));
+  return doc.save();
+}
