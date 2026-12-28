@@ -36,11 +36,9 @@ import 'package:copo_dagua_app/shared/widgets/press_scale.dart';
 
 const guestHeroGreen = Color(0xFF3F5A3B);
 const guestButtonGreen = Color(0xFF4C7758);
-const guestPageGradient = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  colors: [Color(0xFFE9E8E4), Colors.white],
-);
+// Fundo branco liso, como o painel do organizador (mockups dos painéis,
+// 2026-12-27; DESIGN.md §1).
+const guestPageGradient = LinearGradient(colors: [Colors.white, Colors.white]);
 
 /// Caixa branca: contorno preto 1,5, sem sombra (DESIGN.md §4/§5, 2026-11-21).
 BoxDecoration guestCard({double radius = 22}) => BoxDecoration(

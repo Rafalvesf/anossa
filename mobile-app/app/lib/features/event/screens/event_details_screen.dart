@@ -4,7 +4,8 @@ import '../../budget/screens/budget_screen.dart' show openAddExpense, showBudget
 import '../../bookings/widgets/service_preferences_frame.dart' show servicePreferencesProvider, openServicePreference;
 import '../../../core/budget/budget_controller.dart' show budgetControllerProvider;
 import '../../guests/widgets/invite_sheet.dart' show openInvite;
-import '../../guests/widgets/guest_sheet.dart' show showGuestSheet;
+import '../../guests/widgets/guest_sheet.dart' show showGuestSheet, confirmRemoveGuest;
+import '../../partner_profile/menus/menu_kit.dart' show SwipeRow;
 import 'package:copo_dagua_app/shared/hero_icons.dart';
 import 'package:copo_dagua_app/shared/utils_clipboard.dart';
 import 'dart:async';
@@ -226,7 +227,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   }
 
   Widget _normal(BuildContext context, Event event, MenuLayout layout) {
-    final hasCover = event.coverPhotoUrlCacheBusted != null;
     final topInset = MediaQuery.paddingOf(context).top;
     return Stack(
       key: const ValueKey('normal'),
@@ -286,7 +286,9 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
             controller: _scroll,
             onBack: () => leave(context),
             backLabel: 'Voltar a Eventos',
-            imageExtent: layout == MenuLayout.classic && hasCover ? 150 : 0,
+            // A capa sem foto também é escura (mockups dos painéis): a seta
+            // fica sempre no quadrado verde.
+            imageExtent: layout == MenuLayout.classic ? 150 : 0,
             rotate: false,
           ),
         ),
@@ -2309,22 +2311,16 @@ class _MinimalTopState extends ConsumerState<_MinimalTop> {
             onTap: _uploading ? null : _pickBanner,
             child: photo != null
                 ? SizedNetworkImage(photo, fit: BoxFit.cover, errorBuilder: (context, error, stack) => Container(color: look.tint))
-                : Container(
-                    color: look.tint,
-                    alignment: Alignment.center,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Hi.photo, size: 28, color: look.accent),
-                      const SizedBox(height: 10),
-                      Container(
-                        height: 36,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppTheme.line)),
-                        child: const Center(
-                          widthFactor: 1,
-                          child: Text('Pôr foto de capa', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                        ),
+                // Sem foto: a capa cinzenta dos mockups dos painéis, com o
+                // nome a branco; «Pôr foto de capa» está nas Sugestões.
+                : const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFB4B4B2), Color(0xFF7E7E7B)],
                       ),
-                    ]),
+                    ),
                   ),
           ),
           if (photo != null)
@@ -2367,12 +2363,12 @@ class _MinimalTopState extends ConsumerState<_MinimalTop> {
             child: IgnorePointer(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(w.typeLabel.toUpperCase(),
-                    style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700, color: photo != null ? Colors.white : AppTheme.inkMuted)),
+                    style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700, color: Colors.white)),
                 const SizedBox(height: 4),
                 Text(capFirst(w.displayNames),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, color: photo != null ? Colors.white : AppTheme.ink)),
+                    style: const TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, color: Colors.white, shadows: [Shadow(color: Color(0x40171713), blurRadius: 8)])),
               ]),
             ),
           ),
@@ -2861,8 +2857,8 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
       if (showProgram) 'programa',
     ];
     final tabs = <LineTab>[
-      LineTab('Resumo', count: todoCount),
-      LineTab('Convidados', count: pending),
+      const LineTab('Resumo'),
+      LineTab('Convidados', count: guests.length),
       LineTab('Reservas', count: bookings.length),
       if (showGifts) LineTab('Presentes', count: gifts),
       if (showProgram) LineTab('Programa', count: program.length),
@@ -2946,7 +2942,7 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         padded(summary),
         const SizedBox(height: 16),
-        KeyedSubtree(key: widget.locked?.tabsKey, child: LineTabs(tabs: tabs, selected: tab, onSelect: (i) => setState(() => _tab = i))),
+        KeyedSubtree(key: widget.locked?.tabsKey, child: LineTabs(accent: true, tabs: tabs, selected: tab, onSelect: (i) => setState(() => _tab = i))),
         ...content,
       ]),
     );
@@ -2974,18 +2970,21 @@ class _TodoGroupRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
+          // A foto quadrada 52 do parceiro, cantos 6 e a sombra das fotos
+          // (mockup «Organizador, Resumo», 2026-12-27); várias sobrepõem-se.
           SizedBox(
-            width: 36.0 + (faces.length - 1).clamp(0, 2) * 26,
-            height: 40,
+            width: 52.0 + (faces.length - 1).clamp(0, 2) * 20,
+            height: 52,
             child: Stack(children: [
               for (final (i, f) in faces.take(3).indexed)
                 Positioned(
-                  left: i * 26.0,
+                  left: i * 20.0,
                   top: 0,
                   child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    child: ClipOval(child: SizedBox(width: 36, height: 36, child: f)),
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 52, height: 52, child: f)),
                   ),
                 ),
             ]),
@@ -3083,7 +3082,15 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
       RsvpStatus.declined => const SoftPill('Não vai', SoftTone.urgent),
       _ => const Icon(Hi.chevronRight, size: 18, color: Color(0xFF8A8580)),
     };
-    return SnappyTap(
+    // Deslizar para a esquerda: o lápis (a ficha) e o caixote (tirar do
+    // evento), como nas listas do parceiro (mockup «Convidados», 2026-12-27).
+    return SwipeRow(
+      onEdit: () => showGuestSheet(context, g),
+      onDelete: () async {
+        final ok = await confirmRemoveGuest(context, g);
+        if (ok == true) await ref.read(guestsControllerProvider.notifier).removeGuest(g.id);
+      },
+      child: SnappyTap(
       onTap: () => showGuestSheet(context, g),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
@@ -3101,6 +3108,7 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
           const SizedBox(width: 10),
           trailing,
         ]),
+      ),
       ),
     );
   }
@@ -3473,6 +3481,8 @@ class _OrgReservationsTab extends ConsumerWidget {
                 ]),
               ]),
             ),
+            const SizedBox(width: 8),
+            const Padding(padding: EdgeInsets.only(top: 14), child: Icon(Hi.chevronRight, size: 18, color: Color(0xFF8A8580))),
           ]),
         ),
       );
