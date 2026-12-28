@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import '../../../shared/widgets/map_pill_button.dart';
 import '../../../shared/widgets/my_avatar.dart';
 import '../../../shared/widgets/count_badge.dart' show WithCount;
 import '../../../shared/widgets/first_run_tour.dart' show TourAnchor;
@@ -688,7 +689,15 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
             left: 0,
             right: 0,
             bottom: 0,
-            child: FloatingBottomNav(current: mine ? AppTab.mine : AppTab.events),
+            // «Ver mapa» a flutuar por cima da navbar no Explorar (mockup
+            // 2026-12-27).
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (!mine) ...[
+                MapPillButton(onTap: () => context.push('/mapa')),
+                const SizedBox(height: 12),
+              ],
+              FloatingBottomNav(current: mine ? AppTab.mine : AppTab.events),
+            ]),
           ),
         ],
       ),

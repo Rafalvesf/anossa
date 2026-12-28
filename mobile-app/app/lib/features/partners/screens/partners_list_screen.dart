@@ -1,3 +1,4 @@
+import '../../../shared/widgets/map_pill_button.dart';
 import '../../../shared/widgets/my_avatar.dart';
 import '../../../shared/widgets/pay_alert_card.dart' show SoftPill, SoftTone;
 import '../../../shared/widgets/see_more.dart';
@@ -660,7 +661,12 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
                   // Empresas / Lojas só no topo da página (2026-11-11).
-                  child: const FloatingBottomNav(current: AppTab.partners),
+                  // «Ver mapa» a flutuar por cima da navbar (mockup 2026-12-27).
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    MapPillButton(onTap: () => context.push('/mapa?de=parceiros')),
+                    const SizedBox(height: 12),
+                    const FloatingBottomNav(current: AppTab.partners),
+                  ]),
                 ),
               ),
             ),
