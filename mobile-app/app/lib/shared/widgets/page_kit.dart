@@ -8,6 +8,7 @@ import 'scroll_aware_back_button.dart';
 import 'snappy_tap.dart';
 import 'v2_kit.dart';
 import 'app_progress.dart';
+import 'section_frame.dart' show FlatFrames;
 import 'package:copo_dagua_app/shared/widgets/press_scale.dart';
 import '../leave.dart';
 
@@ -377,7 +378,24 @@ class KitCaps extends StatelessWidget {
   const KitCaps(this.text, {super.key, this.top = 24, this.trailing, this.line = true});
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    // Nos painéis com abas (FlatFrames, mockups 2026-12-27): o título 16
+    // negrito em maiúsculas, sem linha, 24 por cima e 12 por baixo.
+    if (FlatFrames.of(context)) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 12),
+        child: Row(children: [
+          Expanded(
+            child: Text(text.toUpperCase(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: AppTheme.ink)),
+          ),
+          ?trailing,
+        ]),
+      );
+    }
+    return _plain(context);
+  }
+
+  Widget _plain(BuildContext context) => Padding(
         // Sem espaço a mais por baixo do grupo anterior: metade por cima da
         // linha, 16 entre a linha e o título (2026-11-21).
         padding: EdgeInsets.only(top: line ? top / 2 : top, bottom: 8),
