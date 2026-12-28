@@ -43,9 +43,9 @@ Future<void> maybeShowPaymentDue(BuildContext context, WidgetRef ref) async {
     // Sinal: aparece sempre que está por pagar — pago, a data fica
     // garantida; até lá o parceiro pode aceitar outro pedido para esse dia.
     // Pagamento único (sem sinal): só nos 6 dias antes do prazo; nos
-    // restaurantes paga-se logo (246).
+    // restaurantes, a partir de 60 dias antes do jantar (268).
     if (b.pendingDepositPaymentId != null && dd != null && dd.isAfter(now) &&
-        (!b.depositIsFull || b.isRestaurant || !now.isBefore(dd.subtract(const Duration(days: 6))))) {
+        (b.isRestaurant ? b.depositOpen : (!b.depositIsFull || !now.isBefore(dd.subtract(const Duration(days: 6)))))) {
       due.add(_Due(b, b.pendingDepositPaymentId!, true, b.depositAmount ?? 0, dd));
     }
     final fd = b.finalPaymentDueAt;
