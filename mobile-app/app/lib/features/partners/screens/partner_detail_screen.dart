@@ -1645,7 +1645,7 @@ class _PartnerHero extends StatelessWidget {
                     color: Colors.white,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 0, AppTheme.screenMargin, 12),
-                      child: _LockedBox(partner: partner),
+                      child: _LockedBox(partner: partner, canFollow: ownerActions == null && !publicView),
                     ),
                   ),
                 ),
@@ -2169,7 +2169,10 @@ class _PhotoStrip extends StatelessWidget {
 /// horário 16, «N avaliações, zona» 13 e «Seguir» com contorno 32.
 class _LockedBox extends ConsumerStatefulWidget {
   final Partner partner;
-  const _LockedBox({required this.partner});
+
+  /// Sem «Seguir» no meu próprio perfil e no link público sem conta.
+  final bool canFollow;
+  const _LockedBox({required this.partner, this.canFollow = true});
 
   @override
   ConsumerState<_LockedBox> createState() => _LockedBoxState();
@@ -2185,7 +2188,11 @@ class _LockedBoxState extends ConsumerState<_LockedBox> {
     final info = ref.watch(partnerFollowInfoProvider(p.id)).value;
     final following = _following ?? info?.iFollow ?? false;
     final area = p.location.split(', ').first;
-    final line = [if (p.reviewCount > 0) '${p.reviewCount} ${p.reviewCount == 1 ? 'avaliação' : 'avaliações'}', if (area.isNotEmpty) area].join(', ');
+    // A nota e as avaliações publicadas, como no resto da página.
+    final summary = ref.watch(publicReviewSummaryForPartnerProvider(p.id));
+    final rating = summary.count == 0 ? null : summary.average;
+    final reviews = summary.count;
+    final line = [if (reviews > 0) '$reviews ${reviews == 1 ? 'avaliação' : 'avaliações'}', if (area.isNotEmpty) area].join(', ');
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -2197,7 +2204,7 @@ class _LockedBoxState extends ConsumerState<_LockedBox> {
           decoration: BoxDecoration(color: AppTheme.action, borderRadius: BorderRadius.circular(6)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             const Icon(Hi.star, size: 12, color: Colors.white),
-            Text(p.rating == null ? '—' : p.rating!.toStringAsFixed(1).replaceAll('.', ','),
+            Text(rating == null ? '—' : rating.toStringAsFixed(1).replaceAll('.', ','),
                 style: const TextStyle(fontSize: 12, height: 1.1, fontWeight: FontWeight.w700, color: Colors.white)),
           ]),
         ),
@@ -2210,6 +2217,7 @@ class _LockedBoxState extends ConsumerState<_LockedBox> {
               Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
           ]),
         ),
+        if (widget.canFollow) ...[
         const SizedBox(width: 8),
         SnappyTap(
           onTap: () async {
@@ -2230,6 +2238,7 @@ class _LockedBoxState extends ConsumerState<_LockedBox> {
             child: Text(following ? 'A seguir' : 'Seguir', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
           ),
         ),
+        ],
       ]),
     );
   }
