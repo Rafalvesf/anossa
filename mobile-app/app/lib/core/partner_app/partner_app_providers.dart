@@ -958,6 +958,44 @@ Future<void> saveGroupThreshold(int value) async {
   await supabase.from('partner_profiles').update({'group_threshold': value}).eq('id', supabase.auth.currentUser!.id);
 }
 
+/// Os Lugares do restaurante (274, mockup P4): lugares, pessoas por hora,
+/// quanto tempo fica uma mesa e «Grupos só com menu de grupo». Com lugares
+/// ou pessoas por hora, as mesas abaixo dos grupos ficam logo confirmadas.
+class PartnerSeating {
+  final int? seats;
+  final int? perHour;
+  final int tableMinutes;
+  final bool groupMenusOnly;
+  const PartnerSeating({this.seats, this.perHour, this.tableMinutes = 120, this.groupMenusOnly = false});
+}
+
+final partnerSeatingProvider = FutureProvider<PartnerSeating>((ref) async {
+  try {
+    final row = await supabase
+        .from('partner_profiles')
+        .select('seats_total, covers_per_hour, table_minutes, group_menus_only')
+        .eq('id', _partnerId(ref))
+        .maybeSingle();
+    return PartnerSeating(
+      seats: row?['seats_total'] as int?,
+      perHour: row?['covers_per_hour'] as int?,
+      tableMinutes: (row?['table_minutes'] as int?) ?? 120,
+      groupMenusOnly: row?['group_menus_only'] == true,
+    );
+  } catch (_) {
+    return const PartnerSeating();
+  }
+});
+
+Future<void> savePartnerSeating(PartnerSeating s) async {
+  await supabase.from('partner_profiles').update({
+    'seats_total': s.seats,
+    'covers_per_hour': s.perHour,
+    'table_minutes': s.tableMinutes,
+    'group_menus_only': s.groupMenusOnly,
+  }).eq('id', supabase.auth.currentUser!.id);
+}
+
 /// Secções criadas e partes do próprio restaurante.
 final partnerExtraGroupsProvider = FutureProvider<List<ExtraGroup>>((ref) async {
   final rows = await supabase

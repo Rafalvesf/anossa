@@ -28,8 +28,12 @@ class BookingShare {
   final double serviceFee;
   final DateTime? paidAt;
   final DateTime? fullRefundUntil;
+  /// A partir daqui (24 h antes do jantar) já não há reembolso (274).
+  final DateTime? noRefundFrom;
   final bool canCancel;
-  const BookingShare({this.lines = const [], this.paid = 0, this.serviceFee = 0, this.paidAt, this.fullRefundUntil, this.canCancel = false});
+  const BookingShare({this.lines = const [], this.paid = 0, this.serviceFee = 0, this.paidAt, this.fullRefundUntil, this.noRefundFrom, this.canCancel = false});
+
+  bool get noRefund => noRefundFrom != null && DateTime.now().isAfter(noRefundFrom!);
 }
 
 final myBookingShareProvider = FutureProvider.autoDispose.family<BookingShare?, String>((ref, bookingId) async {
@@ -45,6 +49,7 @@ final myBookingShareProvider = FutureProvider.autoDispose.family<BookingShare?, 
       serviceFee: (r['service_fee'] as num?)?.toDouble() ?? 0,
       paidAt: DateTime.tryParse(r['paid_at'] as String? ?? '')?.toLocal(),
       fullRefundUntil: DateTime.tryParse(r['full_refund_until'] as String? ?? '')?.toLocal(),
+      noRefundFrom: DateTime.tryParse(r['no_refund_from'] as String? ?? '')?.toLocal(),
       canCancel: r['can_cancel'] == true,
     );
   } catch (_) {
@@ -190,8 +195,13 @@ class GuestBookingScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               Text(
                 [
-                  if (share!.fullRefundUntil != null) 'Tudo de volta até ${_day(share.fullRefundUntil!)} ${_hm(share.fullRefundUntil!)} (48 h depois de pagar).',
-                  'Depois, 20 % ficam para o restaurante.',
+                  if (share!.noRefund)
+                    'A menos de 24 h do jantar já não há reembolso.'
+                  else ...[
+                    if (share.fullRefundUntil != null && DateTime.now().isBefore(share.fullRefundUntil!))
+                      'Tudo de volta até ${_day(share.fullRefundUntil!)} ${_hm(share.fullRefundUntil!)} (48 h depois de pagar).',
+                    'Depois, 20 % ficam para o restaurante; a menos de 24 h do jantar já não há reembolso.',
+                  ],
                   if (host != null) 'A $host e os outros vão na mesma.' else 'Os outros vão na mesma.',
                 ].join(' '),
                 textAlign: TextAlign.center,
@@ -205,8 +215,8 @@ class GuestBookingScreen extends ConsumerWidget {
   }
 
   Future<void> _cancel(BuildContext context, WidgetRef ref, BookingShare share) async {
-    final full = share.fullRefundUntil != null && DateTime.now().isBefore(share.fullRefundUntil!);
-    final keep = full ? 0.0 : (share.paid - share.serviceFee) * 0.2;
+    final full = !share.noRefund && share.fullRefundUntil != null && DateTime.now().isBefore(share.fullRefundUntil!);
+    final keep = full ? 0.0 : (share.paid - share.serviceFee) * (share.noRefund ? 1 : 0.2);
     final back = full ? share.paid : (share.paid - share.serviceFee - keep).clamp(0, double.infinity).toDouble();
     final ok = await showIslandSheet<bool>(
       context: context,
@@ -252,7 +262,7 @@ class _CancelShareSheet extends StatelessWidget {
             decoration: BoxDecoration(color: AppTheme.inset, borderRadius: BorderRadius.circular(6)),
             child: Column(children: [
               _Row('Pago', euros(paid, cents: true)),
-              if (!full) _Row('Para o restaurante (20 %)', euros(keep, cents: true)),
+              if (!full) _Row(back <= 0 ? 'Para o restaurante (a menos de 24 h)' : 'Para o restaurante (20 %)', euros(keep, cents: true)),
               if (!full) const _Row('Taxa de serviço', 'Não volta'),
               _Row('Recebes de volta', euros(back, cents: true), last: true),
             ]),

@@ -106,6 +106,27 @@ class ExtraLayout {
     return false;
   }
 
+  /// Como vem incluído no menu: 'open' (à discrição), 'per_person' (um por
+  /// pessoa) ou null (não vem) — o `extra_qty_mode` da 274.
+  String? includedMode(String extraId, String packageId, List<PackageLink> links, {bool isGroup = false}) {
+    final ps = placementsOf(extraId);
+    String? mode;
+    for (final l in links) {
+      if (l.packageId != packageId) continue;
+      if (!(l.relation == 'includes' || (isGroup && l.relation == 'group_includes'))) continue;
+      var hit = l.extraId == extraId;
+      for (final p in ps) {
+        final g = group(p.groupId);
+        if (l.base != null && (p.base == l.base || g?.base == l.base)) hit = true;
+        if (l.groupId != null && (p.groupId == l.groupId || g?.parentId == l.groupId)) hit = true;
+      }
+      if (!hit) continue;
+      if (l.qtyMode == 'open') return 'open';
+      mode = 'per_person';
+    }
+    return mode;
+  }
+
   /// O menu como os clientes o veem: as linhas escritas mais os extras (ou
   /// secções) ligados no «O que inclui» e no «Não inclui».
   ServicePackage resolveForClients(ServicePackage p, List<PackageLink> links) {

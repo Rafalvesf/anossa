@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/partner_profile/partner_profile_controller.dart';
-import '../../../core/partner_app/partner_app_providers.dart' show partnerGroupThresholdProvider, saveGroupThreshold;
+import '../../../core/partner_app/partner_app_providers.dart' show partnerGroupThresholdProvider, saveGroupThreshold, partnerSeatingProvider, savePartnerSeating, PartnerSeating;
 import '../menus/menu_kit.dart' show RoundStepper;
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/auth_ui.dart';
@@ -36,6 +36,10 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
   int? _group;
   int? _groupLoaded;
 
+  /// Lugares, pessoas por hora e tempo de mesa (274).
+  PartnerSeating? _seat;
+  PartnerSeating? _seatLoaded;
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +48,9 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
     });
     ref.read(partnerGroupThresholdProvider.future).then((g) {
       if (mounted && _group == null) setState(() => _group = _groupLoaded = g);
+    }).catchError((_) {});
+    ref.read(partnerSeatingProvider.future).then((v) {
+      if (mounted && _seat == null) setState(() => _seat = _seatLoaded = v);
     }).catchError((_) {});
   }
 
@@ -66,6 +73,17 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
         await saveGroupThreshold(_group!);
         ref.invalidate(partnerGroupThresholdProvider);
       }
+      final seat = _seat;
+      final was = _seatLoaded;
+      if (seat != null &&
+          (was == null ||
+              seat.seats != was.seats ||
+              seat.perHour != was.perHour ||
+              seat.tableMinutes != was.tableMinutes ||
+              seat.groupMenusOnly != was.groupMenusOnly)) {
+        await savePartnerSeating(seat);
+        ref.invalidate(partnerSeatingProvider);
+      }
       await ref.read(partnerProfileControllerProvider.notifier).updateBusinessInfo(
             acceptingRequests: _accepting,
             travelsForEvents: _travels,
@@ -78,6 +96,91 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
     setState(() => _saving = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     if (msg == 'Disponibilidade guardada.') Navigator.of(context).maybePop();
+  }
+
+  PartnerSeating _with({int? seats, int? perHour, int? minutes, bool? groupOnly, bool clearSeats = false, bool clearHour = false}) {
+    final s = _seat ?? const PartnerSeating();
+    return PartnerSeating(
+      seats: clearSeats ? null : (seats ?? s.seats),
+      perHour: clearHour ? null : (perHour ?? s.perHour),
+      tableMinutes: minutes ?? s.tableMinutes,
+      groupMenusOnly: groupOnly ?? s.groupMenusOnly,
+    );
+  }
+
+  Widget _stepRow(String title, String sub, String value, VoidCallback? minus, VoidCallback? plus) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.line))),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+              Text(sub, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          RoundStepper(value: value, onMinus: minus, onPlus: plus),
+        ]),
+      );
+
+  /// Lugares (274): com eles, as mesas abaixo dos grupos ficam logo
+  /// confirmadas quando há lugar; sem eles, aceitas tu cada reserva.
+  List<Widget> _seatingRows() {
+    final s = _seat;
+    if (s == null) return const [];
+    final seats = s.seats;
+    final hour = s.perHour;
+    return [
+      _stepRow(
+        'Lugares',
+        seats == null ? 'Sem lugares, aceitas tu cada reserva' : 'Até $seats pessoas sentadas ao mesmo tempo',
+        seats == null ? '—' : '$seats',
+        seats == null ? null : () => setState(() => _seat = seats <= 2 ? _with(clearSeats: true) : _with(seats: seats - 2)),
+        () => setState(() => _seat = _with(seats: seats == null ? 20 : seats + 2)),
+      ),
+      _stepRow(
+        'Pessoas por hora',
+        hour == null ? 'Sem limite por hora' : 'Para não encher a cozinha de uma vez',
+        hour == null ? '—' : '$hour',
+        hour == null ? null : () => setState(() => _seat = hour <= 2 ? _with(clearHour: true) : _with(perHour: hour - 2)),
+        () => setState(() => _seat = _with(perHour: hour == null ? 20 : hour + 2)),
+      ),
+      _switch(Hi.userGroup, 'Grupos só com menu de grupo', 'A partir de ${_group ?? 9} pessoas, escolhem entre os teus menus de grupo',
+          s.groupMenusOnly, (v) => setState(() => _seat = _with(groupOnly: v))),
+      const SizedBox(height: 16),
+      const Text('QUANTO TEMPO FICA UMA MESA',
+          style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700, color: AppTheme.inkMuted)),
+      const SizedBox(height: 12),
+      Row(children: [
+        for (final (i, m) in const [90, 120, 150].indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _seat = _with(minutes: m)),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: s.tableMinutes == m ? AppTheme.action : AppTheme.inset,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(m == 90 ? '1 h 30' : (m == 120 ? '2 h' : '2 h 30'),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: s.tableMinutes == m ? Colors.white : AppTheme.ink)),
+              ),
+            ),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 8),
+      Text('Uma mesa reservada às 20:00 fica livre às ${_endAt(s.tableMinutes)} para outra reserva.',
+          style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+    ];
+  }
+
+  String _endAt(int m) {
+    final t = 20 * 60 + m;
+    return '${(t ~/ 60).toString().padLeft(2, '0')}:${(t % 60).toString().padLeft(2, '0')}';
   }
 
   Widget _switch(IconData icon, String label, String subtitle, bool value, ValueChanged<bool> onChanged) {
@@ -129,7 +232,7 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           const Text('Aceitas tu a partir de', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                          Text('A partir de ${_group ?? 9} pessoas, a reserva é de grupo: menus e preço de grupo.',
+                          Text('Até ${(_group ?? 9) - 1} pessoas, com lugar, a reserva fica logo confirmada. A partir de ${_group ?? 9}, aceitas tu.',
                               style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
                         ]),
                       ),
@@ -141,6 +244,7 @@ class _PartnerAvailabilityScreenState extends ConsumerState<PartnerAvailabilityS
                       ),
                     ]),
                   ),
+                  ..._seatingRows(),
                   const SizedBox(height: 24),
                   // Horário de funcionamento: todos os dias de uma vez ou
                   // cada dia à parte (pedido 2026-11-25).

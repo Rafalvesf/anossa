@@ -39,6 +39,8 @@ import '../partner_style.dart';
 import '../widgets/partner_cards.dart';
 import '../../../core/profile/username.dart' show usernameOfProvider;
 import '../widgets/reserve_flow.dart';
+import '../widgets/table_reserve_sheet.dart';
+import '../../../core/table/table_draft.dart';
 import '../../../shared/widgets/dense_card.dart' show PriceBox;
 import '../../../shared/widgets/navigation_sheet.dart' show showNavigationSheet;
 import '../../../shared/widgets/venue_map.dart' show VenueMap;
@@ -186,6 +188,13 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
   bool _eachChooses = false;
   /// Abas dos restaurantes (pedido 2026-12-19): 0 Menus, 1 Sobre, 2 Avaliações.
   int _infoTab = 0;
+
+  /// Reservar mesa (16b, migração 274): depois do 18, os menus escolhem-se
+  /// aqui por quantidade, até ao número de pessoas.
+  TableDraft? _table;
+  void _tableChanged() {
+    if (mounted) setState(() {});
+  }
   // As abas ficam presas por baixo do topo ao descer (pedido 2026-12-26).
   final _tabsKey = GlobalKey();
   final _stackKey = GlobalKey();
@@ -196,6 +205,7 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
 
   @override
   void dispose() {
+    _table?.removeListener(_tableChanged);
     _packageMessage.dispose();
     _scroll.dispose();
     super.dispose();
@@ -271,51 +281,6 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
 
   /// «Reservar mesa» (190): cada um escolhe o seu menu e extras na app; a
   /// reserva não tem sinal.
-  Future<String?> _sendTable(ReserveFlowResult r) async {
-    final note = r.summary();
-    final summary = 'Mesa para ${r.people} pessoas, cada um escolhe${r.eachPays ? ' e paga' : ''} o seu';
-    Funnel.track('quote_request_start', ref: widget.partner.id);
-    final Object? quoteId;
-    try {
-      quoteId = await supabase.rpc('request_table', params: {
-        'p_partner_id': widget.partner.id,
-        'p_wedding_id': r.event.id,
-        'p_people': r.people,
-        'p_event_date': _day(r),
-        'p_message': note.isEmpty ? null : note,
-        'p_payer_mode': r.eachPays ? 'each' : 'organizer',
-      });
-    } on PostgrestException catch (e) {
-      if (e.code == 'PGRST202' || e.code == '42883') {
-        return _sendQuote(r, message: 'Olá! Queremos uma ${summary.substring(0, 1).toLowerCase()}${summary.substring(1)}. $note');
-      }
-      throw ReserveRequestError(_requestError(e));
-    } catch (_) {
-      throw const ReserveRequestError('Não foi possível enviar o pedido.');
-    }
-    // «Nós pagamos por» (216): as pessoas cuja comida pagamos nós.
-    if (r.eachPays && r.paidFor.isNotEmpty && quoteId is String) {
-      try {
-        await supabase.rpc('set_paid_for', params: {
-          'p_quote_request_id': quoteId,
-          'p_booking_id': null,
-          'p_keys': r.paidFor.keys.toList(),
-        });
-      } catch (_) {}
-    }
-    try {
-      await sendQuoteRequestMessage(
-        eventId: r.event.id,
-        partnerId: widget.partner.id,
-        partnerName: widget.partner.name,
-        eventDate: r.day,
-        message: [summary, if (note.isNotEmpty) note].join('\n'),
-      );
-    } catch (_) {}
-    _afterRequest();
-    return quoteId is String ? quoteId : null;
-  }
-
   /// Pedido de orçamento: o dia, o local e as pessoas vêm do evento; o
   /// parceiro responde com uma proposta.
   Future<String?> _sendQuote(ReserveFlowResult r, {String? message}) async {
@@ -455,9 +420,10 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
     final summary = ref.watch(publicReviewSummaryForPartnerProvider(partner.id));
     // Os «só para grupos» (269) não aparecem na página: só os grupos os
     // veem, ao escolher os menus da reserva.
-    final packages = ref
+    final allPackages = ref
         .watch(partnerPackagesForProvider(partner.id))
-        .maybeWhen(data: (p) => [for (final x in p) if (!x.groupOnly) x], orElse: () => const <ServicePackage>[]);
+        .maybeWhen(data: (p) => p, orElse: () => const <ServicePackage>[]);
+    final packages = [for (final x in allPackages) if (!x.groupOnly) x];
     final extras = ref
         .watch(partnerExtrasForProvider(partner.id))
         .maybeWhen(data: (e) => e, orElse: () => const <ServiceExtra>[]);
@@ -556,6 +522,10 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
       // Ainda a verificar se dá para reservar: nunca deixa um duplo pedido.
       barLabel = quoteOnly ? 'Pedir orçamento' : 'Escolher pacote';
       barAction = null;
+    } else if (_eachChooses && !alreadyRelated) {
+      barBox = ('MESA', 'Grátis');
+      barLabel = 'Reservar mesa';
+      barAction = _requestingQuote ? null : () => _openTableSheet();
     } else if (!canReserve) {
       barLabel = 'Mensagem';
       barAction = _openingChat ? null : _openChat;
@@ -719,7 +689,12 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
           .sections(hideEmpty: true))
         (s.label, s.all),
     ];
-    final menusTab = <Widget>[
+    final table = menusOnly && !pub ? _table : null;
+    final tableMenus = table == null ? const <ServicePackage>[] : _tableMenus(table, allPackages);
+    final menusTab = table != null
+        ? _tableMenusTab(table, tableMenus, ref.watch(partnerPackageLinksForProvider(partner.id)).value ?? const [],
+            ExtraLayout(extras: extras, groups: structure?.$1 ?? const [], placements: structure?.$2 ?? const []))
+        : <Widget>[
       KeyedSubtree(key: _packagesKey, child: const SizedBox(height: 8)),
       RowGroup(flat: true, children: [
         for (var i = 0; i < packages.length; i++)
@@ -754,6 +729,16 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
           selected: _infoTab,
           onSelect: (i) => setState(() => _infoTab = i),
         );
+
+    // 16b: os menus contam-se na barra («6 DE 6 MENUS 103 €» e «Continuar»).
+    if (table != null) {
+      final n = table.menuCount;
+      final missing = table.eachPays ? (n == 0 ? 1 : 0) : table.people - n;
+      final mt = table.menusTotal(tableMenus);
+      barBox = ('$n DE ${table.people} MENUS', mt == mt.roundToDouble() ? euros(mt) : euros(mt, cents: true));
+      barLabel = missing > 0 ? (table.eachPays ? 'Escolhe o teu menu' : 'Faltam $missing ${missing == 1 ? 'menu' : 'menus'}') : 'Continuar';
+      barAction = missing > 0 ? null : () => _openTableChoose(table, tableMenus);
+    }
 
     return Material(
       color: cream,
@@ -818,6 +803,7 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
                   ...placeBlock,
                   ...reviewsBlock,
                 ] else ...[
+                  if (table != null) _tableBox(table),
                   const SizedBox(height: 18),
                   KeyedSubtree(key: _tabsKey, child: infoTabs()),
                   if (_infoTab == 0) ...menusTab,
@@ -1015,8 +1001,174 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
         send: (r) => _sendPackage(pkg, r),
       );
 
-  /// «Reservar mesa»: cada convidado escolhe o seu menu depois (190).
-  Future<void> _openTableSheet() => _openFlow(kind: ReserveKind.mesa, send: _sendTable);
+  /// 18 «Reservar mesa» (274): o dia, a hora, as pessoas e quem paga; depois
+  /// os menus escolhem-se aqui por quantidade (16b) e o resto no 17 e 20.
+  Future<void> _openTableSheet() async {
+    if (_requestingQuote) return;
+    List<Event> events;
+    try {
+      events = await ref.read(_partnerBookableEventsProvider(widget.partner.id).future);
+    } catch (_) {
+      events = const [];
+    }
+    if (!mounted) return;
+    final today = DateTime.now();
+    final upcoming = [
+      for (final e in events)
+        if (e.eventDate == null || !e.eventDate!.isBefore(DateTime(today.year, today.month, today.day))) e,
+    ];
+    final p = widget.partner;
+    final d = await showTableReserveSheet(
+      context,
+      partnerId: p.id,
+      partnerName: p.name,
+      partnerImage: p.imageUrl,
+      partnerCity: p.location.isEmpty ? null : p.location.split(', ').first,
+      events: upcoming,
+      initial: _table,
+    );
+    if (d == null || !mounted) return;
+    if (!identical(d, _table)) {
+      _table?.removeListener(_tableChanged);
+      d.addListener(_tableChanged);
+      // «Reservar com este menu»: já vem um.
+      final pre = await readMenuPrepick(p.id);
+      if (pre != null && d.menus.isEmpty) d.setMenu(pre, 1);
+    }
+    // Menos pessoas do que menus: tira-se do fim.
+    var over = d.menuCount - d.people;
+    for (final k in d.menus.keys.toList().reversed) {
+      if (over <= 0) break;
+      final q = d.menus[k]!;
+      final take = q < over ? q : over;
+      d.setMenu(k, q - take);
+      over -= take;
+    }
+    setState(() {
+      _table = d;
+      _infoTab = 0;
+    });
+  }
+
+  /// Os menus que se podem escolher nesta reserva: nos grupos, os de grupo
+  /// (só esses com «Grupos só com menu de grupo»); fora deles, sem os «só
+  /// para grupos».
+  List<ServicePackage> _tableMenus(TableDraft t, List<ServicePackage> all) {
+    final perPerson = [for (final p in all) if (p.perPerson && !p.isStartingPrice) p];
+    if (!t.isGroup) return [for (final p in perPerson) if (!p.groupOnly) p];
+    if (t.groupMenusOnly) {
+      final g = [for (final p in perPerson) if (p.isGroup) p];
+      if (g.isNotEmpty) return g;
+    }
+    return perPerson;
+  }
+
+  /// A caixa verde do 16b: o dia, a hora, as pessoas, quem paga e «Mudar».
+  Widget _tableBox(TableDraft t) => Padding(
+        padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 16, AppTheme.screenMargin, 0),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F6F2),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: const Color(0xFFE2EDE5)),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${tableDay(t.date)} ${t.time}, ${t.people} ${t.people == 1 ? 'pessoa' : 'pessoas'}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                const SizedBox(height: 2),
+                Text(
+                  t.eachPays
+                      ? 'Cada um o seu: escolhe o teu e o de quem trazes'
+                      : 'Pagas tu: escolhe ${t.people == 1 ? 'o menu' : 'os ${t.people} menus'}',
+                  style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            _SmallOutline('Mudar', onTap: _openTableSheet),
+          ]),
+        ),
+      );
+
+  /// 16b / 16b′: os menus com o «−» e o «+».
+  List<Widget> _tableMenusTab(TableDraft t, List<ServicePackage> menus, List<PackageLink> links, ExtraLayout layout) {
+    final full = t.menuCount >= t.people;
+    return [
+      if (t.isGroup) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 16, AppTheme.screenMargin, 0),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(color: const Color(0xFFF1F6F2), borderRadius: BorderRadius.circular(6)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Para ${t.people} pessoas, menus de grupo',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+              const SizedBox(height: 2),
+              Text(
+                t.groupMenusOnly
+                    ? 'A ${t.partnerName} pede um menu de grupo a partir de ${t.groupThreshold} pessoas.'
+                    : 'A partir de ${t.groupThreshold} pessoas, os menus de grupo têm o preço de grupo.',
+                style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted),
+              ),
+            ]),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(AppTheme.screenMargin, 24, AppTheme.screenMargin, 0),
+          child: Text('MENUS DE GRUPO',
+              style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700, color: AppTheme.inkMuted)),
+        ),
+      ],
+      KeyedSubtree(key: _packagesKey, child: const SizedBox(height: 8)),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenMargin),
+        child: Column(children: [
+          for (final (i, p) in menus.indexed)
+            _QtyMenuRow(
+              package: p,
+              first: i == 0,
+              group: t.isGroup,
+              groupExtras: t.isGroup ? layout.groupIncludesNames(p.id, links) : const [],
+              qty: t.menus[p.id] ?? 0,
+              canAdd: !full,
+              onTap: () => showIslandSheet<bool>(
+                context: context,
+                isScrollControlled: true,
+                builder: (ctx) => _MenuSheet(package: p, canReserve: false),
+              ),
+              onChanged: (q) => t.setMenu(p.id, q),
+            ),
+          const Divider(height: 1, thickness: 1, color: AppTheme.line),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 14, AppTheme.screenMargin, 0),
+        child: Text(
+          t.isGroup
+              ? 'Toca num menu para ver o que inclui. Quem tem a app pode trocar o seu depois, por outro destes.'
+              : 'Toca num menu para ver o que inclui. Quem tem a app pode trocar o seu depois.',
+          style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted, height: 1.4),
+        ),
+      ),
+    ];
+  }
+
+  /// «Continuar» do 16b: os extras de cada menu, o «Para dividir» e o
+  /// resumo (17, 17e, 20).
+  Future<void> _openTableChoose(TableDraft t, List<ServicePackage> menus) async {
+    await context.push('/reservar-mesa', extra: TableChooseArgs(draft: t, menus: menus));
+    if (!mounted) return;
+    // Reservada: a página volta ao normal (o estado vai na barra de baixo).
+    if (t.result != null) {
+      t.removeListener(_tableChanged);
+      setState(() => _table = null);
+      ref.invalidate(partnerRelationshipStatusProvider(widget.partner.id));
+      ref.invalidate(_partnerBookableEventsProvider(widget.partner.id));
+    }
+  }
 
   /// Popup do menu (opção 1, pedido 2026-12-19): o que inclui e
   /// «Reservar com este menu» — fica escolhido para mim quando for escolher.
@@ -2074,6 +2226,134 @@ class _ExtraInfoRow extends StatelessWidget {
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
         ]),
       );
+}
+
+/// Botão com contorno 32 (cantos 6), como o «Mudar» do 16b.
+class _SmallOutline extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _SmallOutline(this.label, {required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: SnappyTap(
+          onTap: onTap,
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: AppTheme.ink, width: 1.5),
+            ),
+            child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+          ),
+        ),
+      );
+}
+
+/// 16b: um menu com a foto 52, o que inclui, o preço por pessoa e o «−»
+/// / «+» (círculos `#F2F2F2` 36). Nos grupos, o preço de grupo e o que vem
+/// a mais «só nos grupos» (16b′).
+class _QtyMenuRow extends StatelessWidget {
+  final ServicePackage package;
+  final bool first;
+  final bool group;
+  final List<String> groupExtras;
+  final int qty;
+  final bool canAdd;
+  final VoidCallback onTap;
+  final ValueChanged<int> onChanged;
+  const _QtyMenuRow({
+    required this.package,
+    required this.first,
+    required this.group,
+    required this.groupExtras,
+    required this.qty,
+    required this.canAdd,
+    required this.onTap,
+    required this.onChanged,
+  });
+
+  Widget _round(IconData icon, String label, VoidCallback? on) => Semantics(
+        button: true,
+        label: label,
+        child: SnappyTap(
+          onTap: on,
+          child: Opacity(
+            opacity: on == null ? 0.35 : 1,
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: const BoxDecoration(color: AppTheme.inset, shape: BoxShape.circle),
+              child: Icon(icon, size: 18, color: AppTheme.ink),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final p = package;
+    final desc = p.description.trim().split('\n').first;
+    final meta = desc.isNotEmpty ? desc : p.includes.take(3).join(', ');
+    final groupPrice = group && p.isGroup && p.groupPrice != null;
+    final price = TableDraft.menuPrice(p, group);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(border: first ? null : const Border(top: BorderSide(color: AppTheme.line))),
+      child: Row(children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            child: SnappyTap(
+              onTap: onTap,
+              child: Row(children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                      color: AppTheme.inset, borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+                  child: p.imageUrl == null ? null : SizedNetworkImage(p.imageUrl!, fit: BoxFit.cover),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                    if (meta.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                    ],
+                    if (groupExtras.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text('+ ${groupExtras.join(' e ')}, só nos grupos',
+                          style: const TextStyle(fontSize: 13, color: Color(0xFF263B2D))),
+                    ],
+                    const SizedBox(height: 2),
+                    Text('${price == price.roundToDouble() ? euros(price) : euros(price, cents: true)} por pessoa${groupPrice ? ', preço de grupo' : ''}',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _round(Hi.minus, 'Menos ${p.name}', qty > 0 ? () => onChanged(qty - 1) : null),
+        SizedBox(
+          width: 36,
+          child: Text('$qty',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink, fontFeatures: [FontFeature.tabularFigures()])),
+        ),
+        _round(Hi.plus, 'Mais ${p.name}', canAdd ? () => onChanged(qty + 1) : null),
+      ]),
+    );
+  }
 }
 
 /// Popup do menu: nome 22, preço por pessoa, o que inclui, o que não
