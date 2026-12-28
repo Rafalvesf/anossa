@@ -318,7 +318,7 @@ class _Incoming extends ConsumerWidget {
           p.client,
           p.deposit
               ? (p.releaseAt == null ? 'Sinal, liberta em 48 h' : 'Sinal, liberta a ${date(p.releaseAt!.toLocal())}')
-              : (p.releaseAt == null ? 'Resto, 3 dias depois do evento' : 'Resto, liberta a ${date(p.releaseAt!.toLocal())}'),
+              : (p.releaseAt == null ? 'Resto, 2 dias depois do evento' : 'Resto, liberta a ${date(p.releaseAt!.toLocal())}'),
           euros(p.net, cents: true),
         ),
     ]);
@@ -339,7 +339,7 @@ class _ToReceive extends ConsumerWidget {
       ]),
       const SizedBox(height: 8),
       Text(
-        'O sinal é libertado 48 h depois de o cliente o pagar; o restante, 3 dias depois do evento.'
+        'O sinal é libertado 48 h depois de o cliente o pagar; o restante, 2 dias depois do evento.'
         '${feeCfg.isZero ? '' : ' Valores já sem a taxa da À Nossa! (${feeCfg.describeWithFixed((v) => euros(v, cents: v % 1 != 0))} por pagamento, IVA incluído): é o que recebes.'}',
         style: const TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w600, color: AppTheme.inkMuted),
       ),

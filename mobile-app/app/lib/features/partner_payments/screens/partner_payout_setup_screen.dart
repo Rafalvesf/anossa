@@ -136,7 +136,7 @@ class _SetupState extends ConsumerState<PartnerPayoutSetupScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               OnbGroupLabel('Quando recebes'),
               SizedBox(height: 6),
-              Text('O sinal chega 48 h depois de pago. O resto, 3 dias depois do evento, se ninguém reportar um problema.',
+              Text('O sinal chega 48 h depois de pago. O resto, 2 dias depois do evento, se ninguém reportar um problema.',
                   style: TextStyle(fontSize: 14, height: 1.45, fontWeight: FontWeight.w600, color: AppTheme.ink)),
             ]),
           ),

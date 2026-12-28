@@ -1847,8 +1847,12 @@ class CoupleBooking {
 
   /// Sem sinal (pagamento único): só se paga nos 6 dias antes do prazo,
   /// como o resto (migração 205). Com sinal, paga-se quando quiser.
-  DateTime? get depositOpensAt =>
-      depositIsFull && !isRestaurant ? pendingDepositDueAt?.toLocal().subtract(const Duration(days: 6)) : null;
+  /// Restaurantes (pedido do Rafael, 2026-12-27; migração 268): o
+  /// pagamento só abre 60 dias antes do jantar, porque a Stripe só guarda o
+  /// dinheiro 90 dias e ele fica cativo até 2 dias depois.
+  DateTime? get depositOpensAt => isRestaurant
+      ? restaurantPayOpensAt(serviceDate)
+      : depositIsFull ? pendingDepositDueAt?.toLocal().subtract(const Duration(days: 6)) : null;
   bool get depositOpen => depositOpensAt == null || !DateTime.now().isBefore(depositOpensAt!);
 
   /// Prazo do sinal pendente (`payments.due_at`) — para os "Pagamentos
@@ -1870,7 +1874,8 @@ class CoupleBooking {
 
   /// O restante só se paga nos 6 dias antes do prazo (fica cativo até ao
   /// prazo, dentro dos 7 dias que a Stripe deixa) — migração 204.
-  DateTime? get finalPaymentOpensAt => isRestaurant ? null : finalPaymentDueAt?.subtract(const Duration(days: 6));
+  DateTime? get finalPaymentOpensAt =>
+      isRestaurant ? restaurantPayOpensAt(serviceDate) : finalPaymentDueAt?.subtract(const Duration(days: 6));
   bool get finalPaymentOpen => finalPaymentOpensAt == null || !DateTime.now().isBefore(finalPaymentOpensAt!);
 
   const CoupleBooking({
@@ -2287,4 +2292,13 @@ class Budget {
   double get remaining => total - spent;
 
   double get progress => total == 0 ? 0 : (spent / total).clamp(0, 1);
+}
+
+
+/// Dia em que abre o pagamento de uma reserva de restaurante: 60 dias antes
+/// do jantar (migração 268). `null` sem data.
+DateTime? restaurantPayOpensAt(DateTime? eventDate) {
+  if (eventDate == null) return null;
+  final d = eventDate.toLocal();
+  return DateTime(d.year, d.month, d.day).subtract(const Duration(days: 60));
 }
