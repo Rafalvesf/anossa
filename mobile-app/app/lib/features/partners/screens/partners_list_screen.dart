@@ -41,7 +41,6 @@ import '../../../shared/widgets/feedback.dart';
 import '../../../shared/money.dart';
 import '../../../core/partner_profile/partner_location.dart';
 import '../../../shared/widgets/island_sheet.dart';
-import '../../../shared/widgets/photo_card.dart' show CardsDivider;
 import '../../../shared/widgets/address_picker.dart' show showAddressPicker;
 import 'package:copo_dagua_app/shared/widgets/skeleton.dart';
 import 'package:copo_dagua_app/shared/widgets/press_scale.dart';
@@ -643,7 +642,8 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                                   width: null,
                                   onTap: () => _openDetails(context, partner),
                                 ),
-                                if (!last) const CardsDivider() else const SizedBox(height: 10),
+                                // Sem linha entre cartões (mockup 2026-12-27): 24 até ao seguinte.
+                                if (!last) const SizedBox(height: 16) else const SizedBox(height: 10),
                               ]),
                             );
                           },
