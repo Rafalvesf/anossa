@@ -899,6 +899,14 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "271",
     check: { kind: "marker", id: "272" },
   },
+  {
+    file: "273_avaliacoes_criterios_fotos_apagar.sql",
+    date: "2026-12-28",
+    title: "Avaliações com 4 critérios, fotos e apagar",
+    what: "Avaliar com Comida, Atendimento, Ambiente e Qualidade e preço (a nota geral é a média), um comentário até 1000 caracteres e até 6 fotos (balde público review-photos, cada um só escreve na sua pasta). Quem escreveu pode editar e apagar a avaliação. As avaliações antigas ficam como estão.",
+    after: "272",
+    check: { kind: "marker", id: "273" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";

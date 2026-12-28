@@ -1202,84 +1202,51 @@ class ReviewAction extends ConsumerWidget {
 
   const ReviewAction({super.key, required this.booking});
 
+  /// Abre «Como correu?» / «A tua avaliação» (50, 50b).
+  static void open(BuildContext context, CoupleBooking b) => context.push(Uri(
+        path: '/avaliar/${b.id}',
+        queryParameters: {
+          if (b.partnerId != null) 'parceiro': b.partnerId!,
+          'dia': b.serviceDate.toIso8601String(),
+        },
+      ).toString());
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reviewAsync = ref.watch(reviewForBookingProvider(booking.id));
-
-    return reviewAsync.when(
-      loading: () => const SizedBox.shrink(),
-      error: (err, st) => const SizedBox.shrink(),
-      data: (review) {
-        if (review != null) {
-          return SnappyTap(
-            onTap: () => _showReviewSheet(context, ref, booking, review),
-            child: Row(
-              children: [
-                Text(
-                  'A tua avaliação:',
-                  style: TextStyle(color: AppTheme.inkMuted, fontSize: AppFontSize.sm),
-                ),
-                const SizedBox(width: 6),
-                _InlineStars(rating: review.rating),
-                const SizedBox(width: 6),
-                const Icon(Hi.pencil, size: 14, color: AppTheme.inkMuted),
-              ],
-            ),
-          );
-        }
-        return SizedBox(
-          width: double.infinity,
-          child: PressScale(child: OutlinedButton(
-            onPressed: () => _showReviewSheet(context, ref, booking, null),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.accentOliveDark,
-              side: BorderSide(color: AppTheme.accentOliveDark),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.button))),
-            ),
-            child: Text('Avaliar ${booking.partnerName}'),
-          )),
-        );
-      },
-    );
-  }
-
-  Future<void> _showReviewSheet(
-    BuildContext context,
-    WidgetRef ref,
-    CoupleBooking booking,
-    Review? existingReview,
-  ) {
-    return showIslandSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => ReviewFormSheet(
-        booking: booking,
-        existingReview: existingReview,
+    final review = ref.watch(reviewForBookingProvider(booking.id)).value;
+    // 28c: em MAIS, «A tua avaliação» com a nota e quando foi publicada;
+    // sem ela, «Avaliar <restaurante>». Abre o 50 / 50b.
+    final pub = review?.createdAt.toLocal();
+    const mo = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    final avg = review?.average ?? review?.rating.toDouble();
+    return SnappyTap(
+      onTap: () => open(context, booking),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.line))),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(review == null ? 'Avaliar ${booking.partnerName}' : 'A tua avaliação',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+              if (review != null && avg != null)
+                Row(children: [
+                  const Icon(Hi.star, size: 13, color: AppTheme.inkMuted),
+                  const SizedBox(width: 3),
+                  Text('${avg.toStringAsFixed(1).replaceAll('.', ',')}, publicada a ${pub!.day} ${mo[pub.month - 1]}',
+                      style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                ])
+              else
+                const Text('Diz como correu', style: TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+            ]),
+          ),
+          const Icon(Hi.chevronRight, size: 20, color: AppTheme.ink),
+        ]),
       ),
     );
   }
-}
 
-class _InlineStars extends StatelessWidget {
-  final int rating;
 
-  const _InlineStars({required this.rating});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 1; i <= 5; i++)
-          Icon(
-            i <= rating ? Hi.star : Hi.starOutline,
-            size: 15,
-            color: Colors.amber,
-          ),
-      ],
-    );
-  }
 }
 
 class ReviewFormSheet extends ConsumerStatefulWidget {
