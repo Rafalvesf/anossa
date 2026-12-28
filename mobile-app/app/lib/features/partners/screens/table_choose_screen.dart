@@ -1144,6 +1144,8 @@ class _GreenBtn extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: AppTheme.action,
               foregroundColor: Colors.white,
+              minimumSize: const Size(0, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
               shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(big ? 23 : AppRadius.button)),
               textStyle: const TextStyle(
                   fontFamily: AppTheme.fontFamily, fontFamilyFallback: AppTheme.fontFamilyFallback, fontSize: 15, fontWeight: FontWeight.w700),
@@ -1169,6 +1171,7 @@ class _OutlineBtn extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               foregroundColor: _ink,
               side: const BorderSide(color: _ink, width: 1.5),
+              minimumSize: const Size(0, 0),
               padding: EdgeInsets.symmetric(horizontal: small ? 14 : 18),
               shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(small ? 6 : (big ? 23 : AppRadius.button))),
               textStyle: TextStyle(
