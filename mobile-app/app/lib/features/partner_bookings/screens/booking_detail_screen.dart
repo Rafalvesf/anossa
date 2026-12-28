@@ -9,6 +9,10 @@ import '../../../core/guest_home/event_tables.dart' show bookingChoicesProvider,
 import '../../../core/models/models.dart';
 import '../../../core/partner_app/partner_app_providers.dart';
 import '../../../core/payments/refunds.dart';
+import '../../../core/payments/payment_receipt.dart';
+import '../../../shared/hero_icons.dart';
+import '../../../shared/utils_clipboard.dart';
+import '../../../shared/widgets/snappy_tap.dart';
 import '../../../core/supabase/supabase_config.dart';
 import '../../../shared/money.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
@@ -171,6 +175,9 @@ Expanded(child: ScrollingHeader(
                   // escolheram e quanto já está pago.
                   if (!booking.fromQuoteRequest && (booking.eachChooses || booking.eachPays))
                     BookingChoicesSummary(booking: booking),
+                  // Quem pagou na app, com o NIF, para passar a fatura (271,
+                  // mockups 29c e 40). Sem pagamentos, não aparece.
+                  if (!booking.fromQuoteRequest) _PayersFrame(bookingId: booking.id),
                   if (booking.messageFromCouple != null && booking.messageFromCouple!.trim().isNotEmpty)
                     SectionFrame(title: 'Mensagem', children: [
                       Text('«${booking.messageFromCouple!.trim()}»',
@@ -729,5 +736,78 @@ class _StatusLine extends StatelessWidget {
       );
     }
     return Align(alignment: Alignment.centerLeft, child: tag);
+  }
+}
+
+
+/// «Quem pagou» (mockups 29c e 40): cada pagamento feito na app, quanto
+/// (sem a taxa de serviço, que é da À Nossa!) e o NIF com «copiar».
+class _PayersFrame extends ConsumerWidget {
+  final String bookingId;
+  const _PayersFrame({required this.bookingId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(partnerBookingPayersProvider(bookingId)).value ?? const <BookingPayer>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return SectionFrame(title: 'Quem pagou (${list.length})', children: [
+      for (var i = 0; i < list.length; i++) _PayerRow(p: list[i], last: i == list.length - 1),
+      const FrameNote(
+        'O que cada um pagou na app. Passa a fatura de cada um no teu programa, com o NIF dele e sem a taxa de serviço, que é da À Nossa!.',
+        top: 10,
+      ),
+    ]);
+  }
+}
+
+class _PayerRow extends StatelessWidget {
+  final BookingPayer p;
+  final bool last;
+  const _PayerRow({required this.p, required this.last});
+
+  @override
+  Widget build(BuildContext context) {
+    final nif = p.nif;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppTheme.line))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+            const SizedBox(height: 2),
+            Text('${paymentKindLabel(p.type)}${nif == null ? ', sem NIF' : ''}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.inkMuted)),
+            if (nif != null)
+              SnappyTap(
+                onTap: () async {
+                  final ok = await copyText(nif);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'NIF copiado' : 'Não deu para copiar.')));
+                  }
+                },
+                semanticLabel: 'Copiar NIF',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('NIF ${nifLabel(nif)}',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink, fontFeatures: [FontFeature.tabularFigures()])),
+                    const SizedBox(width: 6),
+                    const Icon(Hi.documentDuplicate, size: 18, color: AppTheme.action),
+                  ]),
+                ),
+              ),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFE2EDE5), borderRadius: BorderRadius.circular(4)),
+              child: const Text('Pago na app', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF263B2D))),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Text(euros(p.amount, cents: true), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+      ]),
+    );
   }
 }
