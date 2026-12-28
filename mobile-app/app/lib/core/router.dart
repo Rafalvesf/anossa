@@ -780,7 +780,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Reservar mesa: os menus abertos, o «Dividir» e o «Está tudo?» (17–20,
       // migração 274). Sem o estado (recarregar na web), volta aos parceiros.
       GoRoute(
-        path: '/mesa/escolher',
+        path: '/reservar-mesa',
         builder: (context, state) => lazyPage([ltable.loadLibrary], () => state.extra is TableChooseArgs
             ? ltable.TableChooseScreen(args: state.extra as TableChooseArgs)
             : const _LostRoute('/partners')),

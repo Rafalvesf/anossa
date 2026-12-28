@@ -1158,7 +1158,7 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
   /// «Continuar» do 16b: os extras de cada menu, o «Para dividir» e o
   /// resumo (17, 17e, 20).
   Future<void> _openTableChoose(TableDraft t, List<ServicePackage> menus) async {
-    await context.push('/mesa/escolher', extra: TableChooseArgs(draft: t, menus: menus));
+    await context.push('/reservar-mesa', extra: TableChooseArgs(draft: t, menus: menus));
     if (!mounted) return;
     // Reservada: a página volta ao normal (o estado vai na barra de baixo).
     if (t.result != null) {

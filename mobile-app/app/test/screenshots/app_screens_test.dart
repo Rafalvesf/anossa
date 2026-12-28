@@ -855,8 +855,8 @@ void main() {
       ..setSplit('x1', 1);
     return TableChooseArgs(draft: d, menus: menus);
   }
-  testWidgets('60_mesa_menu', (t) => _shoot(t, '60_mesa_menu', couple, '/mesa/escolher', extra: tableArgs(), after: _tapText('Bebidas')));
-  testWidgets('60b_mesa_dividir', (t) => _shoot(t, '60b_mesa_dividir', couple, '/mesa/escolher', extra: tableArgs(),
+  testWidgets('60_mesa_menu', (t) => _shoot(t, '60_mesa_menu', couple, '/reservar-mesa', extra: tableArgs(), after: _tapText('Bebidas')));
+  testWidgets('60b_mesa_dividir', (t) => _shoot(t, '60b_mesa_dividir', couple, '/reservar-mesa', extra: tableArgs(),
       after: (t) async {
         for (final x in ['Próximo menu', 'Próximo menu', 'Para dividir']) {
           await _tapText(x)(t);
@@ -865,7 +865,7 @@ void main() {
           }
         }
       }));
-  testWidgets('60c_mesa_resumo', (t) => _shoot(t, '60c_mesa_resumo', couple, '/mesa/escolher', extra: tableArgs(),
+  testWidgets('60c_mesa_resumo', (t) => _shoot(t, '60c_mesa_resumo', couple, '/reservar-mesa', extra: tableArgs(),
       after: (t) async {
         for (final x in ['Próximo menu', 'Próximo menu', 'Para dividir', 'Ver e pagar']) {
           await _tapText(x)(t);
