@@ -41,7 +41,7 @@ const _partnerColumns =
     'partner_profile_categories(partner_categories(label_pt, slug))';
 
 /// Valor de referência de quem só trabalha por orçamento (migração 203).
-const _referenceColumns = ', reference_note';
+const _referenceColumns = ', reference_note, latitude, longitude';
 
 /// Lê os parceiros com as colunas novas; antes da migração 203 correr,
 /// repete sem elas (a consulta falharia por coluna inexistente).
@@ -50,10 +50,35 @@ Future<List<Map<String, dynamic>>> _selectPartners(
     PostgrestFilterBuilder<List<Map<String, dynamic>>> q,
   ) filter,
 ) async {
+  List<Map<String, dynamic>> rows;
   try {
-    return await filter(supabase.from('partner_profiles').select(_partnerColumns + _referenceColumns));
+    rows = await filter(supabase.from('partner_profiles').select(_partnerColumns + _referenceColumns));
   } on PostgrestException {
-    return await filter(supabase.from('partner_profiles').select(_partnerColumns));
+    rows = await filter(supabase.from('partner_profiles').select(_partnerColumns));
+  }
+  return _withRatings(rows);
+}
+
+/// A nota e o número de avaliações publicadas de cada parceiro (a nota nos
+/// cartões, no mapa e nos Favoritos). Sem elas, os cartões ficam sem nota.
+Future<List<Map<String, dynamic>>> _withRatings(List<Map<String, dynamic>> rows) async {
+  if (rows.isEmpty) return rows;
+  try {
+    final ids = [for (final r in rows) r['id'] as String];
+    final reviews = await supabase.from('reviews').select('partner_id, rating').eq('status', 'published').inFilter('partner_id', ids) as List;
+    final sum = <String, int>{};
+    final count = <String, int>{};
+    for (final r in reviews.cast<Map<String, dynamic>>()) {
+      final id = r['partner_id'] as String;
+      sum[id] = (sum[id] ?? 0) + ((r['rating'] as num?)?.toInt() ?? 0);
+      count[id] = (count[id] ?? 0) + 1;
+    }
+    return [
+      for (final r in rows)
+        if (count[r['id']] case final n?) {...r, '_rating': sum[r['id']]! / n, '_reviews': n} else r,
+    ];
+  } catch (_) {
+    return rows;
   }
 }
 
@@ -130,6 +155,10 @@ Partner _partnerFromRow(Map<String, dynamic> row) {
     websiteUrl: (row['website_url'] as String?)?.trim(),
     instagramUrl: (row['instagram_url'] as String?)?.trim(),
     referenceNote: row['pricing_mode'] == 'quote_only' ? (row['reference_note'] as String?)?.trim() : null,
+    rating: (row['_rating'] as num?)?.toDouble(),
+    reviewCount: (row['_reviews'] as int?) ?? 0,
+    latitude: (row['latitude'] as num?)?.toDouble(),
+    longitude: (row['longitude'] as num?)?.toDouble(),
   );
 }
 

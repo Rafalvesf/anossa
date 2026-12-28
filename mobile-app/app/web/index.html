@@ -910,7 +910,12 @@
         var vv = window.visualViewport, covered = 0;
         var a = document.activeElement;
         var typing = !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !a.hasAttribute('data-kbnav');
-        if (vv && !typing) covered = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+        // Instalada no ecrã principal (pedido 2026-12-27): não há barra do
+        // navegador em baixo, por isso só conta a área segura (a barrinha do
+        // iPhone). No Safari normal mede-se o que a barra tapa.
+        var installed = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+        window.tchinStandalone = installed;
+        if (vv && !typing && !installed) covered = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
         if (covered > 120) covered = 0;
         window.tchinSafeBottom = Math.max(safe, covered);
       }

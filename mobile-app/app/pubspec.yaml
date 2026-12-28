@@ -41,6 +41,9 @@ dependencies:
   share_plus: ^11.0.0
   geolocator: ^13.0.2
   http: ^1.2.2
+  # Mapa do Explorar e dos Parceiros (mockups 2026-12-27), mosaicos do OpenStreetMap.
+  flutter_map: ^8.1.1
+  latlong2: ^0.9.1
   image_picker: ^1.1.2
   # Relatórios em PDF e Excel (lib/core/exports/exports.dart).
   pdf: ^3.11.1

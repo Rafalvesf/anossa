@@ -862,6 +862,14 @@ export const MIGRATIONS: PendingMigration[] = [
     check: { kind: "marker", id: "267" },
   },
   {
+    file: "268_pagar_60_dias_antes_libertar_2_depois.sql",
+    date: "2026-12-27",
+    title: "Restaurantes pagam a partir de 60 dias antes; parceiro recebe 2 dias depois",
+    what: "A Stripe só guarda o dinheiro 90 dias. O restante e o pagamento único passam para o parceiro 2 dias depois do evento (antes 3). Nos restaurantes, o pagamento só abre 60 dias antes do jantar e, nesse dia, quem paga recebe «Já podes pagar» (só nas reservas feitas antes). Corre junto com a versão nova da app e da função create-payment-intent.",
+    after: "267",
+    check: { kind: "marker", id: "268" },
+  },
+  {
     file: "269_menus_extras_seccoes_grupos_custo.sql",
     date: "2026-12-27",
     title: "Menus de grupo, secções e partes, o que inclui, IVA e custo",
@@ -875,6 +883,29 @@ export const MIGRATIONS: PendingMigration[] = [
     title: "Tarefa IMPORTANTE: faturação",
     what: "Junta ao «Pendentes» a tarefa da faturação: a conta e os segredos do InvoiceXpress (a ligação já existe), os dados da empresa e o que confirmar com o contabilista. Não muda mais nada.",
     check: { kind: "marker", id: "270" },
+  },
+  {
+    file: "271_nif_na_fatura_comprovativo.sql",
+    date: "2026-12-27",
+    title: "NIF na fatura e comprovativo",
+    what: "Cada pagamento guarda o NIF escolhido ao pagar (ou «Sem NIF») e a taxa de serviço paga. Quem pagou vê o comprovativo; o restaurante vê quem pagou na app, quanto (sem a taxa) e o NIF, para passar a fatura. A fatura da taxa de serviço passa a usar o NIF escolhido. Corre antes da versão nova da app e das funções create-payment-intent e issue-commission-invoices.",
+    check: { kind: "marker", id: "271" },
+  },
+  {
+    file: "272_a_tua_reserva_cancelar_a_minha_parte.sql",
+    date: "2026-12-28",
+    title: "«A tua reserva» do convidado e «Cancelar a minha parte»",
+    what: "O convidado vê a sua parte numa reserva de restaurante (cada menu e extra que paga, quanto pagou e a taxa incluída) e pode cancelar a sua parte com quem vem com ele: tudo de volta até 48 h depois de pagar; depois, 20 % ficam para o restaurante e a taxa de serviço não volta. Os outros vão na mesma. Corre depois da 271.",
+    after: "271",
+    check: { kind: "marker", id: "272" },
+  },
+  {
+    file: "273_avaliacoes_criterios_fotos_apagar.sql",
+    date: "2026-12-28",
+    title: "Avaliações com 4 critérios, fotos e apagar",
+    what: "Avaliar com Comida, Atendimento, Ambiente e Qualidade e preço (a nota geral é a média), um comentário até 1000 caracteres e até 6 fotos (balde público review-photos, cada um só escreve na sua pasta). Quem escreveu pode editar e apagar a avaliação. As avaliações antigas ficam como estão.",
+    after: "272",
+    check: { kind: "marker", id: "273" },
   },
 ];
 

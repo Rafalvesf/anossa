@@ -5,7 +5,6 @@ import '../../bookings/widgets/service_preferences_frame.dart' show servicePrefe
 import '../../../core/budget/budget_controller.dart' show budgetControllerProvider;
 import '../../guests/widgets/invite_sheet.dart' show openInvite;
 import '../../guests/widgets/guest_sheet.dart' show showGuestSheet;
-import '../../../shared/widgets/count_badge.dart' show WithCount;
 import 'package:copo_dagua_app/shared/hero_icons.dart';
 import 'package:copo_dagua_app/shared/utils_clipboard.dart';
 import 'dart:async';
@@ -269,8 +268,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
                     tabsKey: _locked.tabsKey,
                     onSelect: (i) => _locked.select.value = i,
                     actions: [
-                      DashLockedAction(Hi.chatBubbleOvalLeft, 'Grupo do evento', () => _openEventGroup(context, ref, event.id),
-                          count: ref.watch(eventGroupUnreadProvider(event.id)).value ?? 0),
                       DashLockedAction(Hi.share, 'Partilhar o convite', () => shareEventInvite(context, event)),
                       DashLockedAction(Hi.ellipsisHorizontal, 'Mais opções', () => _openMore(context, ref, event)),
                     ],
@@ -2355,11 +2352,8 @@ class _MinimalTopState extends ConsumerState<_MinimalTop> {
             top: 12 + inset,
             child: Row(children: [
               const Spacer(),
-              WithCount(
-                count: ref.watch(eventGroupUnreadProvider(w.id)).value ?? 0,
-                child: _round(Hi.chatBubbleOvalLeft, 'Grupo do evento', () => _openEventGroup(context, ref, w.id)),
-              ),
-              const SizedBox(width: 8),
+              // Só partilhar e ⋯ (mockups do painel, 2026-12-27); o grupo do
+              // evento está nas Mensagens.
               _round(Hi.share, 'Partilhar o convite', () => shareEventInvite(context, w)),
               const SizedBox(width: 8),
               // Arquivar ou apagar o evento (185).
@@ -3361,11 +3355,11 @@ class _OrgTile extends StatelessWidget {
             color: Colors.transparent,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(label.toUpperCase(),
-                  style: const TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700, color: AppTheme.inkMuted)),
+                  style: const TextStyle(fontSize: 11, letterSpacing: 0.5, fontWeight: FontWeight.w700, color: AppTheme.inkMuted)),
               const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(value, maxLines: 1, style: const TextStyle(fontSize: 28, height: 1.1, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                child: Text(value, maxLines: 1, style: const TextStyle(fontSize: 24, height: 1.1, fontWeight: FontWeight.w700, color: AppTheme.ink, fontFeatures: [FontFeature.tabularFigures()])),
               ),
               const SizedBox(height: 4),
               Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis,

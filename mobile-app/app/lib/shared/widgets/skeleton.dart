@@ -505,7 +505,7 @@ class SkeletonPhotoCard extends StatelessWidget {
   });
 
   /// O cartão de parceiro (`PartnerBigCard`).
-  const SkeletonPhotoCard.partner({super.key, this.width = 330, this.delay = 0})
+  const SkeletonPhotoCard.partner({super.key, this.width = 300, this.delay = 0})
       : height = 332,
         avatar = true,
         footer = true;
