@@ -109,7 +109,12 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
     return DateTime(d.date.year, d.date.month, d.date.day, int.tryParse(p.first) ?? 20, p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
   }
 
-  DateTime get _othersUntil => _start.subtract(const Duration(hours: 2));
+  /// 2 h antes do jantar; reservada a menos de 2 h, 15 min depois (274).
+  DateTime get _othersUntil {
+    final twoH = _start.subtract(const Duration(hours: 2));
+    final floor = DateTime.now().add(const Duration(minutes: 15));
+    return twoH.isAfter(floor) ? twoH : floor;
+  }
   DateTime get _holdUntil => d.result?.holdUntil ?? DateTime.now().add(const Duration(minutes: 15));
   bool get _under24h => DateTime.now().isAfter(_start.subtract(const Duration(hours: 24)));
 
@@ -558,7 +563,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Text('Quem pede fica com ele. Se ninguém o pagar ${_short ? 'até às ${_hm(_othersUntil)} (2 h antes)' : 'até ${tableDay(_payUntil)}'}, sai da reserva e podem pedi-lo à mesa.',
+          child: Text('Quem pede fica com ele. Se ninguém o pagar ${_short ? 'até às ${_hm(_othersUntil)}' : 'até ${tableDay(_payUntil)}'}, sai da reserva e podem pedi-lo à mesa.',
               style: _meta13),
         ),
       ],
