@@ -192,7 +192,8 @@ $$;
 
 -- Até quando paga `p_payer`: quem reserva em cima da hora, até ao fim dos
 -- 15 min (enquanto nada está pago); os outros em cima da hora, até 2 h
--- antes do jantar; no resto, até ao fim do dia do prazo (2 dias antes).
+-- antes do jantar (ou, reservada a menos de 2 h, 15 min depois de
+-- confirmada); no resto, até ao fim do dia do prazo (2 dias antes).
 create or replace function public.table_pay_due(p_booking_id uuid, p_payer uuid)
 returns timestamptz language sql stable set search_path = public, pg_temp as $$
   select case
@@ -200,7 +201,8 @@ returns timestamptz language sql stable set search_path = public, pg_temp as $$
          and not exists (select 1 from public.payments p where p.booking_id = b.id and p.status = 'paid')
       then b.table_hold_until
     when b.choice_deadline is not null and b.choice_deadline >= b.event_date
-      then greatest(now(), public.table_event_start(b.event_date, b.event_time) - interval '2 hours')
+      then greatest(public.table_event_start(b.event_date, b.event_time) - interval '2 hours',
+                    coalesce(b.confirmed_at, b.created_at) + interval '15 minutes')
     else (coalesce(b.choice_deadline, b.event_date) + 1)::timestamptz
   end
   from public.bookings b where b.id = p_booking_id;
@@ -808,6 +810,9 @@ begin
     from public.bookings b
     where b.status = 'confirmed' and b.table_hold_until is not null and b.table_hold_until < now()
       and not exists (select 1 from public.payments p where p.booking_id = b.id and p.status = 'paid')
+      -- um pagamento a meio (o popup da Stripe aberto) tem mais 30 min
+      and not exists (select 1 from public.payments p where p.booking_id = b.id and p.status = 'pending'
+                        and p.provider_payment_id is not null and p.updated_at > now() - interval '30 minutes')
     for update of b
   loop
     update public.bookings set status = 'expired', table_hold_until = null, updated_at = now() where id = r.booking_id;
