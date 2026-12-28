@@ -9,6 +9,8 @@ import '../auth/auth_controller.dart';
 import '../home/home_providers.dart' show mapRealBookingStatus, partnerFeeConfigProvider;
 import '../payments/fee_config.dart' show FeeConfig;
 import '../models/models.dart';
+import 'extra_layout.dart';
+export 'extra_layout.dart';
 import '../supabase/supabase_config.dart';
 import '../payments/refunds.dart';
 import 'package:copo_dagua_app/core/media/image_upload.dart';
@@ -713,6 +715,7 @@ final partnerPricingProvider = FutureProvider<PartnerPricingData>((ref) async {
       .from('partner_service_packages')
       .select()
       .eq('partner_id', partnerId)
+      .isFilter('archived_at', null)
       .order('position', ascending: true);
   return PartnerPricingData(
     pricingMode: profileRow['pricing_mode'] as String,
@@ -888,6 +891,7 @@ final partnerOwnExtrasProvider = FutureProvider<List<ServiceExtra>>((ref) async 
         .from('partner_service_extras')
         .select()
         .eq('partner_id', partnerId)
+        .isFilter('archived_at', null)
         .order('position', ascending: true);
     return rows.map(ServiceExtra.fromRow).toList();
   } catch (_) {
@@ -933,10 +937,315 @@ Future<void> saveServiceExtra({
   ]);
 }
 
+/// Apagar arquiva (269): deixa de aparecer, as reservas que o têm ficam como estão.
 Future<void> removeServiceExtra(String id) async {
-  await supabase.from('partner_service_extras').delete().eq('id', id);
+  await supabase.from('partner_service_extras').update({'archived_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
 }
 
 Future<void> removeServicePackage(String id) async {
-  await supabase.from('partner_service_packages').delete().eq('id', id);
+  await supabase.from('partner_service_packages').update({'archived_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+}
+
+// ---------- 269: grupos, secções, partes, o que inclui e o custo ----------
+
+/// O número a partir do qual uma reserva é um grupo (Lugares, 9 por omissão).
+final partnerGroupThresholdProvider = FutureProvider<int>((ref) async {
+  final row = await supabase.from('partner_profiles').select('group_threshold').eq('id', _partnerId(ref)).maybeSingle();
+  return (row?['group_threshold'] as int?) ?? 9;
+});
+
+Future<void> saveGroupThreshold(int value) async {
+  await supabase.from('partner_profiles').update({'group_threshold': value}).eq('id', supabase.auth.currentUser!.id);
+}
+
+/// Secções criadas e partes do próprio restaurante.
+final partnerExtraGroupsProvider = FutureProvider<List<ExtraGroup>>((ref) async {
+  final rows = await supabase
+      .from('partner_extra_groups')
+      .select()
+      .eq('partner_id', _partnerId(ref))
+      .order('position', ascending: true)
+      .order('created_at', ascending: true);
+  return rows.map(ExtraGroup.fromRow).toList();
+});
+
+/// Onde estão os extras do próprio restaurante.
+final partnerExtraPlacementsProvider = FutureProvider<List<ExtraPlacement>>((ref) async {
+  final extras = await ref.watch(partnerOwnExtrasProvider.future);
+  if (extras.isEmpty) return const [];
+  final rows = await supabase.from('partner_extra_placements').select().inFilter('extra_id', [for (final e in extras) e.id]);
+  return rows.map(ExtraPlacement.fromRow).toList();
+});
+
+/// O que inclui / não inclui / inclui também nos grupos, de todos os menus do restaurante.
+final partnerPackageLinksProvider = FutureProvider<List<PackageLink>>((ref) async {
+  final pricing = await ref.watch(partnerPricingProvider.future);
+  if (pricing.packages.isEmpty) return const [];
+  final rows = await supabase
+      .from('partner_package_extra_links')
+      .select()
+      .inFilter('package_id', [for (final p in pricing.packages) p.id])
+      .order('position', ascending: true);
+  return rows.map(PackageLink.fromRow).toList();
+});
+
+Future<String> saveExtraGroup({String? id, required String kind, String? base, String? parentId, required String name, int position = 0}) async {
+  final data = {'name': name.trim(), 'updated_at': DateTime.now().toIso8601String()};
+  if (id != null) {
+    await supabase.from('partner_extra_groups').update(data).eq('id', id);
+    return id;
+  }
+  final row = await supabase
+      .from('partner_extra_groups')
+      .insert({...data, 'partner_id': supabase.auth.currentUser!.id, 'kind': kind, 'base': base, 'parent_id': parentId, 'position': position})
+      .select('id')
+      .single();
+  return row['id'] as String;
+}
+
+/// Apagar uma secção ou parte: os extras dela passam para [moveTo] (outra
+/// secção criada ou parte) ou para a secção fixa [moveToBase]; sem destino, ficam só onde mais estiverem.
+Future<void> removeExtraGroup(String id, {String? moveTo, String? moveToBase}) async {
+  if (moveTo != null || moveToBase != null) {
+    final rows = await supabase.from('partner_extra_placements').select('extra_id').eq('group_id', id);
+    for (final r in rows) {
+      try {
+        await supabase.from('partner_extra_placements').insert({'extra_id': r['extra_id'], 'group_id': moveTo, 'base': moveToBase});
+      } on PostgrestException catch (e) {
+        if (e.code != '23505') rethrow; // já lá estava
+      }
+    }
+  }
+  await supabase.from('partner_extra_groups').delete().eq('id', id);
+}
+
+/// Onde fica um extra: troca todas as colocações pelas escolhidas.
+Future<void> setExtraPlacements(String extraId, List<ExtraPlacement> placements) async {
+  await supabase.from('partner_extra_placements').delete().eq('extra_id', extraId);
+  if (placements.isEmpty) return;
+  await supabase.from('partner_extra_placements').insert([
+    for (final p in placements) {'extra_id': extraId, 'base': p.base, 'group_id': p.groupId},
+  ]);
+}
+
+/// Troca as ligações de um menu de uma [relation] pelas novas.
+Future<void> setPackageLinks(String packageId, String relation, List<PackageLink> links) async {
+  await supabase.from('partner_package_extra_links').delete().eq('package_id', packageId).eq('relation', relation);
+  if (links.isEmpty) return;
+  await supabase.from('partner_package_extra_links').insert([
+    for (final (i, l) in links.indexed)
+      {
+        'package_id': packageId,
+        'relation': relation,
+        'extra_id': l.extraId,
+        'base': l.base,
+        'group_id': l.groupId,
+        'qty_mode': l.qtyMode,
+        'open_hours': l.openHours,
+        'position': i,
+      },
+  ]);
+}
+
+/// Ingredientes do restaurante e quanto leva cada menu / extra (só ele vê).
+final partnerIngredientsProvider = FutureProvider<List<Ingredient>>((ref) async {
+  final rows = await supabase.from('partner_ingredients').select().eq('partner_id', _partnerId(ref)).order('name');
+  return rows.map(Ingredient.fromRow).toList();
+});
+
+final partnerItemIngredientsProvider = FutureProvider<List<ItemIngredient>>((ref) async {
+  final rows = await supabase.from('partner_item_ingredients').select().eq('partner_id', _partnerId(ref)).order('position');
+  return rows.map(ItemIngredient.fromRow).toList();
+});
+
+/// Margem que o restaurante quer em cada menu / extra (por id do menu ou do extra).
+final partnerItemTargetsProvider = FutureProvider<Map<String, double>>((ref) async {
+  final rows = await supabase.from('partner_item_targets').select().eq('partner_id', _partnerId(ref));
+  return {
+    for (final r in rows) ((r['package_id'] ?? r['extra_id']) as String): (r['target_margin'] as num).toDouble(),
+  };
+});
+
+Future<String> saveIngredient({String? id, required String name, required double unitPrice, required String unit}) async {
+  final data = {'name': name.trim(), 'unit_price': unitPrice, 'unit': unit, 'updated_at': DateTime.now().toIso8601String()};
+  if (id != null) {
+    await supabase.from('partner_ingredients').update(data).eq('id', id);
+    return id;
+  }
+  final row = await supabase.from('partner_ingredients').insert({...data, 'partner_id': supabase.auth.currentUser!.id}).select('id').single();
+  return row['id'] as String;
+}
+
+Future<void> saveItemIngredient({String? id, String? packageId, String? extraId, required String ingredientId, required double qty}) async {
+  final data = {'ingredient_id': ingredientId, 'qty': qty};
+  if (id != null) {
+    await supabase.from('partner_item_ingredients').update(data).eq('id', id);
+    return;
+  }
+  await supabase.from('partner_item_ingredients').insert({
+    ...data,
+    'partner_id': supabase.auth.currentUser!.id,
+    'package_id': packageId,
+    'extra_id': extraId,
+  });
+}
+
+Future<void> removeItemIngredient(String id) async {
+  await supabase.from('partner_item_ingredients').delete().eq('id', id);
+}
+
+Future<void> saveItemTarget({String? packageId, String? extraId, required double margin}) async {
+  final key = packageId != null ? 'package_id' : 'extra_id';
+  await supabase.from('partner_item_targets').delete().eq(key, (packageId ?? extraId)!);
+  await supabase.from('partner_item_targets').insert({
+    'partner_id': supabase.auth.currentUser!.id,
+    'package_id': packageId,
+    'extra_id': extraId,
+    'target_margin': margin,
+  });
+}
+
+// ---------- 269: gravar os menus e os extras com tudo ----------
+
+/// O mapa dos extras do próprio restaurante (secções, partes e onde está cada um).
+final partnerExtraLayoutProvider = FutureProvider<ExtraLayout>((ref) async {
+  final extras = await ref.watch(partnerOwnExtrasProvider.future);
+  final groups = await ref.watch(partnerExtraGroupsProvider.future);
+  final placements = await ref.watch(partnerExtraPlacementsProvider.future);
+  return ExtraLayout(extras: extras, groups: groups, placements: placements);
+});
+
+/// A região do IVA do próprio restaurante (Continente, Madeira ou Açores),
+/// pelo código postal.
+final partnerVatRegionProvider = FutureProvider<String>((ref) async {
+  try {
+    final row = await supabase.from('partner_profiles').select('postal_code, region').eq('id', _partnerId(ref)).maybeSingle();
+    return vatRegionOf(postalCode: row?['postal_code'] as String?, region: row?['region'] as String?);
+  } catch (_) {
+    return 'continente';
+  }
+});
+
+/// Cria ou muda um menu com os campos do 269 (grupos e IVA). Devolve o id.
+Future<String> saveMenu({
+  String? id,
+  required String name,
+  required double price,
+  required String priceUnit,
+  required List<String> includes,
+  String? excludes,
+  String? imageUrl,
+  bool isGroup = false,
+  bool groupOnly = false,
+  double? groupPrice,
+  double vatRate = 13,
+  int position = 0,
+}) async {
+  final data = <String, dynamic>{
+    'name': name,
+    'price': price,
+    'price_unit': priceUnit,
+    'includes': includes,
+    'excludes': excludes,
+    'image_url': imageUrl,
+    'is_group': isGroup,
+    'group_only': isGroup && groupOnly,
+    'group_price': isGroup ? groupPrice : null,
+    'vat_rate': vatRate,
+    'updated_at': DateTime.now().toIso8601String(),
+  };
+  if (id != null) {
+    await supabase.from('partner_service_packages').update(data).eq('id', id);
+    return id;
+  }
+  final row = await supabase
+      .from('partner_service_packages')
+      .insert({
+        ...data,
+        'partner_id': supabase.auth.currentUser!.id,
+        'description': '',
+        'is_starting_price': false,
+        'position': position,
+      })
+      .select('id')
+      .single();
+  return row['id'] as String;
+}
+
+/// Cria ou muda um extra com os campos do 269. Devolve o id.
+Future<String> saveExtra({
+  String? id,
+  required String name,
+  required double price,
+  required String legacySection,
+  String? imageUrl,
+  double vatRate = 13,
+  String? drinkKind,
+  int position = 0,
+  List<String> details = const [],
+  String priceUnit = 'total',
+  List<String> packageIds = const [],
+}) async {
+  final data = <String, dynamic>{
+    'name': name,
+    'price': price,
+    'section': legacySection,
+    'image_url': imageUrl,
+    'vat_rate': vatRate,
+    'drink_kind': drinkKind,
+    'updated_at': DateTime.now().toIso8601String(),
+  };
+  if (id != null) {
+    await supabase.from('partner_service_extras').update(data).eq('id', id);
+    return id;
+  }
+  final row = await supabase
+      .from('partner_service_extras')
+      .insert({
+        ...data,
+        'partner_id': supabase.auth.currentUser!.id,
+        'position': position,
+        'details': details,
+        'price_unit': priceUnit,
+        'package_ids': packageIds,
+      })
+      .select('id')
+      .single();
+  return row['id'] as String;
+}
+
+/// Os menus onde um extra vem incluído ([relation] 'includes') ou incluído
+/// só nos grupos ('group_includes'), com quanto vem (44b, 44c).
+Future<void> setExtraLinks(String extraId, String relation, List<PackageLink> links) async {
+  await supabase.from('partner_package_extra_links').delete().eq('extra_id', extraId).eq('relation', relation);
+  if (links.isEmpty) return;
+  await supabase.from('partner_package_extra_links').insert([
+    for (final l in links)
+      {
+        'package_id': l.packageId,
+        'relation': relation,
+        'extra_id': extraId,
+        'qty_mode': l.qtyMode,
+        'open_hours': l.qtyMode == 'open' ? l.openHours : null,
+        'position': 100,
+      },
+  ]);
+}
+
+/// Troca os ingredientes de um menu ou extra pelos novos (a página do custo).
+Future<void> replaceItemIngredients({String? packageId, String? extraId, required List<(String ingredientId, double qty)> lines}) async {
+  final key = packageId != null ? 'package_id' : 'extra_id';
+  await supabase.from('partner_item_ingredients').delete().eq(key, (packageId ?? extraId)!);
+  if (lines.isEmpty) return;
+  await supabase.from('partner_item_ingredients').insert([
+    for (final (i, l) in lines.indexed)
+      {
+        'partner_id': supabase.auth.currentUser!.id,
+        'package_id': packageId,
+        'extra_id': extraId,
+        'ingredient_id': l.$1,
+        'qty': l.$2,
+        'position': i,
+      },
+  ]);
 }

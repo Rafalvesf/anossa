@@ -517,13 +517,62 @@ List<Override> _overrides(AuthState auth) => [
             payouts: [ConnectPayout(id: 'po1', amountCents: 80000, status: 'paid')],
           )),
       partnerBalanceProvider.overrideWith((ref) async => const PartnerBalanceData(received: 12400, pendingDeposits: 2550, uncollectedBalance: 5950)),
+      // Menus e preços como nos mockups 08, 42 e 44 (Tasca do Bairro).
       partnerPricingProvider.overrideWith((ref) async => const PartnerPricingData(
             pricingMode: 'packages',
             packages: [
-              ServicePackage(id: 'sp1', partnerId: 'u-partner', name: 'Pacote Jardim', description: 'Cerimónia e jantar no jardim.', price: 8500, isStartingPrice: true),
-              ServicePackage(id: 'sp2', partnerId: 'u-partner', name: 'Pacote Clássico', description: 'Salão interior, até 160 pessoas.', price: 11000, position: 1),
+              ServicePackage(id: 'sp1', partnerId: 'u-partner', name: 'Menu Tasca', price: 18, priceUnit: 'person', includes: ['Prato do dia'], excludes: null,
+                  isGroup: true, groupPrice: 20),
+              ServicePackage(id: 'sp2', partnerId: 'u-partner', name: 'Menu Petiscos', price: 22, priceUnit: 'person', includes: ['5 petiscos para partilhar e bebida'], position: 1,
+                  isGroup: true, groupOnly: true),
+              ServicePackage(id: 'sp3', partnerId: 'u-partner', name: 'Menu Criança', price: 9, priceUnit: 'person', includes: ['Prato pequeno e sumo'], position: 2),
             ],
           )),
+      partnerOwnExtrasProvider.overrideWith((ref) async => const [
+            ServiceExtra(id: 'x1', partnerId: 'u-partner', name: 'Pão e azeitonas', price: 2.5, section: 'starters'),
+            ServiceExtra(id: 'x2', partnerId: 'u-partner', name: 'Pica-pau', price: 12, section: 'starters', position: 1),
+            ServiceExtra(id: 'x3', partnerId: 'u-partner', name: 'Jarro de sangria', price: 14, section: 'drinks', position: 2, vatRate: 23),
+            ServiceExtra(id: 'x4', partnerId: 'u-partner', name: 'Vinho da casa, copo', price: 3, section: 'drinks', position: 3, vatRate: 23),
+            ServiceExtra(id: 'x5', partnerId: 'u-partner', name: 'Água das Pedras', price: 1.8, section: 'drinks', position: 4, vatRate: 23),
+            ServiceExtra(id: 'x6', partnerId: 'u-partner', name: 'Arroz doce', price: 4, section: 'desserts', position: 5),
+          ]),
+      partnerExtraGroupsProvider.overrideWith((ref) async => const [
+            ExtraGroup(id: 'g1', partnerId: 'u-partner', kind: 'part', base: 'drinks', name: 'Vinhos'),
+            ExtraGroup(id: 'g2', partnerId: 'u-partner', kind: 'part', base: 'drinks', name: 'Cervejas', position: 1),
+            ExtraGroup(id: 'g3', partnerId: 'u-partner', kind: 'part', base: 'drinks', name: 'Sumos e águas', position: 2),
+            ExtraGroup(id: 'g4', partnerId: 'u-partner', kind: 'section', name: 'Petiscos para partilhar'),
+          ]),
+      partnerExtraPlacementsProvider.overrideWith((ref) async => const [
+            ExtraPlacement(extraId: 'x1', base: 'starters'),
+            ExtraPlacement(extraId: 'x2', base: 'starters'),
+            ExtraPlacement(extraId: 'x3', base: 'drinks'),
+            ExtraPlacement(extraId: 'x4', groupId: 'g1'),
+            ExtraPlacement(extraId: 'x5', groupId: 'g3'),
+            ExtraPlacement(extraId: 'x6', base: 'desserts'),
+          ]),
+      partnerPackageLinksProvider.overrideWith((ref) async => const [
+            PackageLink(id: 'l1', packageId: 'sp1', relation: 'includes', extraId: 'x4'),
+            PackageLink(id: 'l2', packageId: 'sp1', relation: 'excludes', base: 'starters'),
+            PackageLink(id: 'l3', packageId: 'sp1', relation: 'excludes', base: 'desserts'),
+            PackageLink(id: 'l4', packageId: 'sp1', relation: 'group_includes', extraId: 'x1'),
+            PackageLink(id: 'l5', packageId: 'sp1', relation: 'group_includes', extraId: 'x3'),
+          ]),
+      partnerGroupThresholdProvider.overrideWith((ref) async => 9),
+      partnerIngredientsProvider.overrideWith((ref) async => const [
+            Ingredient(id: 'i1', name: 'Bacalhau', unitPrice: 14, unit: 'kg'),
+            Ingredient(id: 'i2', name: 'Batata', unitPrice: 0.9, unit: 'kg'),
+            Ingredient(id: 'i3', name: 'Azeite', unitPrice: 7.5, unit: 'l'),
+            Ingredient(id: 'i4', name: 'Ovo', unitPrice: 0.25, unit: 'un'),
+            Ingredient(id: 'i5', name: 'Vinho, copo', unitPrice: 6.8, unit: 'un'),
+          ]),
+      partnerItemIngredientsProvider.overrideWith((ref) async => const [
+            ItemIngredient(id: 'ii1', packageId: 'sp1', ingredientId: 'i1', qty: 0.18),
+            ItemIngredient(id: 'ii2', packageId: 'sp1', ingredientId: 'i2', qty: 0.2),
+            ItemIngredient(id: 'ii3', packageId: 'sp1', ingredientId: 'i3', qty: 0.03),
+            ItemIngredient(id: 'ii4', packageId: 'sp1', ingredientId: 'i4', qty: 1),
+            ItemIngredient(id: 'ii5', packageId: 'sp1', ingredientId: 'i5', qty: 0.2),
+          ]),
+      partnerItemTargetsProvider.overrideWith((ref) async => const {'sp1': 75.0}),
     ];
 
 // ------------------------------------------------------------- harness
@@ -789,6 +838,30 @@ void main() {
   ]) {
     testWidgets(name, (t) => _shoot(t, name, partner, path));
   }
+  // Menus e preços (bloco 1 dos menus): as páginas e popups dos mockups 42, 42a, 42c, 44 e 44a.
+  Future<void> Function(WidgetTester) taps(List<String> texts) => (t) async {
+        for (final x in texts) {
+          // Se já se vê, toca sem deslizar (deslizar punha-o debaixo da barra do topo).
+          final f = find.text(x);
+          if (f.evaluate().isEmpty) continue;
+          final r = t.getRect(f.first);
+          if (r.top > 140 && r.bottom < 700) {
+            await t.tap(f.first, warnIfMissed: false);
+          } else {
+            await _tapText(x)(t);
+          }
+          for (var i = 0; i < 8; i++) {
+            await t.pump(const Duration(milliseconds: 120));
+          }
+        }
+      };
+  testWidgets('41b_parceiro_editar_menu', (t) => _shoot(t, '41b_parceiro_editar_menu', partner, '/partner-pricing', after: taps(['Menu Tasca'])));
+  testWidgets('41c_parceiro_o_que_inclui', (t) => _shoot(t, '41c_parceiro_o_que_inclui', partner, '/partner-pricing', after: taps(['Menu Tasca', 'O que inclui'])));
+  testWidgets('41d_parceiro_custo', (t) => _shoot(t, '41d_parceiro_custo', partner, '/partner-pricing', after: taps(['Menu Tasca', 'Custo (só tu vês)'])));
+  testWidgets('41e_parceiro_extra', (t) => _shoot(t, '41e_parceiro_extra', partner, '/partner-pricing', after: taps(['Vinho da casa, copo'])));
+  testWidgets('41f_parceiro_seccao', (t) => _shoot(t, '41f_parceiro_seccao', partner, '/partner-pricing', after: taps(['Vinho da casa, copo', 'Secção'])));
+  testWidgets('41g_parceiro_vem_incluido', (t) => _shoot(t, '41g_parceiro_vem_incluido', partner, '/partner-pricing', after: taps(['Vinho da casa, copo', 'Vem incluído em'])));
+  testWidgets('41h_parceiro_primeiro_menu', (t) => _shoot(t, '41h_parceiro_primeiro_menu', partner, '/partner-pricing/primeiro'));
   testWidgets('32_parceiro_pedido', (t) => _shoot(t, '32_parceiro_pedido', partner, '/partner-requests/b1', extra: _bookings.first));
   testWidgets('34_parceiro_conversa', (t) => _shoot(t, '34_parceiro_conversa', partner, '/partner-messages/cv1', extra: _conversations.first));
   testWidgets('45_parceiro_proposta', (t) => _shoot(t, '45_parceiro_proposta', partner, '/partner-requests/b1/proposal', extra: _bookings.first));

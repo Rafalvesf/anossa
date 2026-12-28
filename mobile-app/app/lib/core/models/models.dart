@@ -1166,6 +1166,18 @@ class ServicePackage {
   /// 259: foto do menu / pacote (opcional).
   final String? imageUrl;
 
+  /// 269: apagado pelo restaurante (as reservas que o têm ficam como estão).
+  final DateTime? archivedAt;
+
+  /// 269: «Menu de grupo», «Só para grupos» e o preço para grupos (vazio =
+  /// o de sempre). O grupo define-se nos Lugares (`group_threshold`).
+  final bool isGroup;
+  final bool groupOnly;
+  final double? groupPrice;
+
+  /// 269: IVA do menu (13 % na comida), para a margem sem IVA.
+  final double vatRate;
+
   const ServicePackage({
     required this.id,
     required this.partnerId,
@@ -1180,9 +1192,51 @@ class ServicePackage {
     this.minPeople,
     this.maxPeople,
     this.imageUrl,
+    this.archivedAt,
+    this.isGroup = false,
+    this.groupOnly = false,
+    this.groupPrice,
+    this.vatRate = 13,
   });
 
   bool get perPerson => priceUnit == 'person';
+  bool get archived => archivedAt != null;
+
+  /// O preço que paga cada pessoa numa reserva de [people] pessoas, com o
+  /// grupo a partir de [groupThreshold] (o mesmo cálculo do `choose_menus`).
+  double priceFor(int people, int groupThreshold) =>
+      isGroup && groupPrice != null && people >= groupThreshold ? groupPrice! : price;
+
+  /// Aparece numa reserva de [people] pessoas? («Só para grupos» não aparece abaixo do número.)
+  bool availableFor(int people, int groupThreshold) => !archived && (!groupOnly || people >= groupThreshold);
+
+  /// O mesmo menu com o preço de uma reserva de [people] pessoas (16b′):
+  /// num grupo, o preço de grupo.
+  ServicePackage pricedFor(int people, int groupThreshold) {
+    final p = priceFor(people, groupThreshold);
+    return p == price ? this : copyWith(price: p);
+  }
+
+  ServicePackage copyWith({double? price, String? description, List<String>? includes, Object? excludes = _keep}) => ServicePackage(
+      id: id,
+      partnerId: partnerId,
+      name: name,
+      description: description ?? this.description,
+      price: price ?? this.price,
+      isStartingPrice: isStartingPrice,
+      position: position,
+      includes: includes ?? this.includes,
+      excludes: identical(excludes, _keep) ? this.excludes : excludes as String?,
+      priceUnit: priceUnit,
+      minPeople: minPeople,
+      maxPeople: maxPeople,
+      imageUrl: imageUrl,
+      archivedAt: archivedAt,
+      isGroup: isGroup,
+      groupOnly: groupOnly,
+      groupPrice: groupPrice,
+      vatRate: vatRate,
+    );
 
   factory ServicePackage.fromRow(Map<String, dynamic> row) => ServicePackage(
         id: row['id'] as String,
@@ -1198,6 +1252,11 @@ class ServicePackage {
         minPeople: row['min_people'] as int?,
         maxPeople: row['max_people'] as int?,
         imageUrl: (row['image_url'] as String?)?.trim().isEmpty == true ? null : row['image_url'] as String?,
+        archivedAt: DateTime.tryParse('${row['archived_at'] ?? ''}'),
+        isGroup: row['is_group'] as bool? ?? false,
+        groupOnly: row['group_only'] as bool? ?? false,
+        groupPrice: (row['group_price'] as num?)?.toDouble(),
+        vatRate: (row['vat_rate'] as num?)?.toDouble() ?? 13,
       );
 }
 
@@ -1220,6 +1279,15 @@ class ServiceExtra {
   /// 259: foto do extra (opcional).
   final String? imageUrl;
 
+  /// 269: apagado (as reservas ficam como estão) e o IVA (23 % nas bebidas).
+  final DateTime? archivedAt;
+  final double vatRate;
+
+  /// 269: o tipo de bebida (`drink_kind`): 'alcohol' e 'soft' (refrigerante)
+  /// levam a taxa normal; 'other' a intermédia; null = por escolher.
+  final String? drinkKind;
+  bool get fullVat => drinkKind == 'alcohol' || drinkKind == 'soft';
+
   const ServiceExtra({
     required this.id,
     required this.partnerId,
@@ -1231,7 +1299,12 @@ class ServiceExtra {
     this.position = 0,
     this.section = 'other',
     this.imageUrl,
+    this.archivedAt,
+    this.vatRate = 13,
+    this.drinkKind,
   });
+
+  bool get archived => archivedAt != null;
 
   bool appliesTo(String packageId) => packageIds.isEmpty || packageIds.contains(packageId);
 
@@ -1246,7 +1319,155 @@ class ServiceExtra {
         position: row['position'] as int? ?? 0,
         section: row['section'] as String? ?? 'other',
         imageUrl: (row['image_url'] as String?)?.trim().isEmpty == true ? null : row['image_url'] as String?,
+        archivedAt: DateTime.tryParse('${row['archived_at'] ?? ''}'),
+        vatRate: (row['vat_rate'] as num?)?.toDouble() ?? 13,
+        drinkKind: row['drink_kind'] as String?,
       );
+}
+
+/// 269: secção criada pelo restaurante ou parte de uma secção. As fixas
+/// (Entradas, Bebidas, Sobremesas) não têm linha: só as suas partes.
+class ExtraGroup {
+  final String id;
+  final String partnerId;
+  final String kind; // 'section' | 'part'
+  final String? base; // parte de uma secção fixa
+  final String? parentId; // parte de uma secção criada
+  final String name;
+  final int position;
+
+  const ExtraGroup({
+    required this.id,
+    required this.partnerId,
+    required this.kind,
+    this.base,
+    this.parentId,
+    required this.name,
+    this.position = 0,
+  });
+
+  bool get isPart => kind == 'part';
+
+  factory ExtraGroup.fromRow(Map<String, dynamic> row) => ExtraGroup(
+        id: row['id'] as String,
+        partnerId: row['partner_id'] as String,
+        kind: row['kind'] as String,
+        base: row['base'] as String?,
+        parentId: row['parent_id'] as String?,
+        name: row['name'] as String,
+        position: row['position'] as int? ?? 0,
+      );
+}
+
+/// 269: onde está um extra — uma secção fixa inteira ([base]) ou uma secção
+/// criada / parte ([groupId]).
+class ExtraPlacement {
+  final String extraId;
+  final String? base;
+  final String? groupId;
+  const ExtraPlacement({required this.extraId, this.base, this.groupId});
+
+  factory ExtraPlacement.fromRow(Map<String, dynamic> row) => ExtraPlacement(
+        extraId: row['extra_id'] as String,
+        base: row['base'] as String?,
+        groupId: row['group_id'] as String?,
+      );
+}
+
+/// 269: o que um menu inclui, não inclui ou inclui também nos grupos — um
+/// extra, uma secção fixa inteira ou uma secção criada / parte.
+class PackageLink {
+  final String id;
+  final String packageId;
+  final String relation; // 'includes' | 'excludes' | 'group_includes'
+  final String? extraId;
+  final String? base;
+  final String? groupId;
+  final String qtyMode; // 'per_person' | 'open'
+  final double? openHours;
+
+  const PackageLink({
+    required this.id,
+    required this.packageId,
+    required this.relation,
+    this.extraId,
+    this.base,
+    this.groupId,
+    this.qtyMode = 'per_person',
+    this.openHours,
+  });
+
+  factory PackageLink.fromRow(Map<String, dynamic> row) => PackageLink(
+        id: row['id'] as String,
+        packageId: row['package_id'] as String,
+        relation: row['relation'] as String,
+        extraId: row['extra_id'] as String?,
+        base: row['base'] as String?,
+        groupId: row['group_id'] as String?,
+        qtyMode: row['qty_mode'] as String? ?? 'per_person',
+        openHours: (row['open_hours'] as num?)?.toDouble(),
+      );
+}
+
+/// 269: ingrediente do restaurante (só ele vê), com o preço por kg, litro ou unidade.
+class Ingredient {
+  final String id;
+  final String name;
+  final double unitPrice;
+  final String unit; // 'kg' | 'l' | 'un'
+  const Ingredient({required this.id, required this.name, required this.unitPrice, required this.unit});
+
+  factory Ingredient.fromRow(Map<String, dynamic> row) => Ingredient(
+        id: row['id'] as String,
+        name: row['name'] as String,
+        unitPrice: (row['unit_price'] as num).toDouble(),
+        unit: row['unit'] as String,
+      );
+}
+
+/// 269: quanto leva um menu ou extra de um ingrediente, por dose.
+class ItemIngredient {
+  final String id;
+  final String? packageId;
+  final String? extraId;
+  final String ingredientId;
+  final double qty;
+  const ItemIngredient({required this.id, this.packageId, this.extraId, required this.ingredientId, required this.qty});
+
+  factory ItemIngredient.fromRow(Map<String, dynamic> row) => ItemIngredient(
+        id: row['id'] as String,
+        packageId: row['package_id'] as String?,
+        extraId: row['extra_id'] as String?,
+        ingredientId: row['ingredient_id'] as String,
+        qty: (row['qty'] as num).toDouble(),
+      );
+}
+
+/// Custo e margem (mockup 42c). A margem é sem IVA:
+/// (preço sem IVA − custo) ÷ preço sem IVA; o preço sugerido para uma
+/// margem arredonda aos 0,50 € mais perto e já leva o IVA.
+class MarginMath {
+  static double net(double price, double vatRate) => price / (1 + vatRate / 100);
+
+  static double? margin(double price, double vatRate, double cost) {
+    final n = net(price, vatRate);
+    if (n <= 0) return null;
+    return (n - cost) / n * 100;
+  }
+
+  static double gain(double price, double vatRate, double cost) => net(price, vatRate) - cost;
+
+  /// Preço com IVA, arredondado aos 0,50 € mais perto, para chegar a
+  /// [targetMargin] % de margem.
+  static double suggestedPrice(double cost, double vatRate, double targetMargin) {
+    if (targetMargin >= 100) return 0;
+    final netPrice = cost / (1 - targetMargin / 100);
+    final gross = netPrice * (1 + vatRate / 100);
+    return (gross * 2).round() / 2;
+  }
+
+  /// O que custa um ingrediente numa dose.
+  static double lineCost(Ingredient i, double qty) => i.unitPrice * qty;
 }
 
 /// Nome das secções dos extras (258), pela ordem em que aparecem.
@@ -1254,8 +1475,63 @@ const kExtraSections = <(String, String)>[
   ('starters', 'Entradas'),
   ('drinks', 'Bebidas'),
   ('desserts', 'Sobremesas'),
-  ('other', 'Outros'),
 ];
+
+const Object _keep = Object();
+
+/// IVA na restauração (269): a taxa intermédia na comida e nas bebidas
+/// (café, água, sumos), a normal só nas bebidas com álcool e refrigerantes.
+/// [region]: 'continente', 'madeira' ou 'acores'.
+double restaurantVat(String region, {bool full = false}) => switch (region) {
+      'madeira' => full ? 22 : 12,
+      'acores' => full ? 16 : 9,
+      _ => full ? 23 : 13,
+    };
+
+/// Tipos de bebida (269, mockup 44d): com álcool e refrigerantes levam a taxa
+/// normal; a água (com ou sem gás), os sumos, os néctares, o café, o chá e o
+/// leite, a intermédia (verba 3.1 da Lista II do CIVA, desde 2024).
+const drinkKinds = ['alcohol', 'soft', 'other'];
+
+String drinkKindLabel(String k) => switch (k) {
+      'alcohol' => 'Com álcool',
+      'soft' => 'Refrigerante',
+      _ => 'Outra bebida',
+    };
+
+/// Sugestão pelo nome, para o restaurante só confirmar (null = sem pista).
+String? suggestDrinkKind(String name) {
+  final n = name.toLowerCase();
+  bool has(List<String> w) => w.any((x) => RegExp('(^|[^a-zà-ú])$x').hasMatch(n));
+  if (has(['vinho', 'cerveja', 'imperial', 'fino', 'sangria', 'gin', 'vodka', 'whisky', 'rum', 'licor', 'ginja', 'porto', 'moscatel',
+    'espumante', 'champanhe', 'cocktail', 'caipirinha', 'mojito', 'aguardente', 'bagaço', 'martini', 'sidra', 'irish'])) {
+    return 'alcohol';
+  }
+  if (has(['coca', 'cola', 'pepsi', 'sumol', 'fanta', 'sprite', '7up', 'ice tea', 'iced tea', 'red bull', 'refrigerante',
+    'energética', 'tónica', 'schweppes', 'guaraná'])) {
+    return 'soft';
+  }
+  if (has(['água', 'agua', 'café', 'cafe', 'chá', 'cha', 'leite', 'sumo', 'néctar', 'nectar', 'limonada', 'galão', 'meia de leite'])) {
+    return 'other';
+  }
+  return null;
+}
+
+/// A região do IVA pelo código postal (Madeira 9000–9499, Açores 9500–9999)
+/// ou, sem ele, pelo nome da região.
+String vatRegionOf({String? postalCode, String? region}) {
+  final m = RegExp(r'^\s*(\d{4})').firstMatch(postalCode ?? '');
+  if (m != null) {
+    final n = int.parse(m.group(1)!);
+    if (n >= 9000 && n < 9500) return 'madeira';
+    if (n >= 9500 && n <= 9999) return 'acores';
+    return 'continente';
+  }
+  final r = (region ?? '').toLowerCase();
+  if (r.contains('madeira')) return 'madeira';
+  if (r.contains('açores') || r.contains('acores') || r.contains('azores')) return 'acores';
+  return 'continente';
+}
 
 /// Sufixo do preço conforme a unidade (188).
 String priceUnitSuffix(String unit) => switch (unit) {

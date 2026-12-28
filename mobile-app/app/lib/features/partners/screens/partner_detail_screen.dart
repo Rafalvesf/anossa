@@ -29,6 +29,7 @@ import '../../../core/models/models.dart';
 import '../widgets/partner_public_events.dart';
 import '../../../core/partners/favorite_partners_controller.dart';
 import '../../../core/partners/partner_providers.dart';
+import '../../../core/partner_app/extra_layout.dart';
 import '../../../core/reviews/review_providers.dart';
 import '../../../core/supabase/supabase_config.dart';
 import '../../../core/theme/app_theme.dart';
@@ -452,9 +453,11 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
     final bookable = ref.watch(_partnerBookableEventsProvider(partner.id)).maybeWhen(data: (l) => l, orElse: () => null);
     final canReserve = !pub && !widget.selectionMode && bookable != null && bookable.isNotEmpty;
     final summary = ref.watch(publicReviewSummaryForPartnerProvider(partner.id));
+    // Os «só para grupos» (269) não aparecem na página: só os grupos os
+    // veem, ao escolher os menus da reserva.
     final packages = ref
         .watch(partnerPackagesForProvider(partner.id))
-        .maybeWhen(data: (p) => p, orElse: () => const <ServicePackage>[]);
+        .maybeWhen(data: (p) => [for (final x in p) if (!x.groupOnly) x], orElse: () => const <ServicePackage>[]);
     final extras = ref
         .watch(partnerExtrasForProvider(partner.id))
         .maybeWhen(data: (e) => e, orElse: () => const <ServiceExtra>[]);
@@ -708,9 +711,13 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
                   title: (count, action, onAction) => sectionTitle('Avaliações', action: action, onAction: onAction),
                 ),
     ];
+    // As secções dos extras (269): as fixas e as que o restaurante criou,
+    // vazias não aparecem; as partes ficam por baixo, pela ordem.
+    final structure = ref.watch(partnerExtraStructureProvider(partner.id)).value;
     final menuSections = [
-      for (final (k, label) in kExtraSections)
-        if (extras.any((e) => e.section == k)) (label, extras.where((e) => e.section == k).toList()),
+      for (final s in ExtraLayout(extras: extras, groups: structure?.$1 ?? const [], placements: structure?.$2 ?? const [])
+          .sections(hideEmpty: true))
+        (s.label, s.all),
     ];
     final menusTab = <Widget>[
       KeyedSubtree(key: _packagesKey, child: const SizedBox(height: 8)),

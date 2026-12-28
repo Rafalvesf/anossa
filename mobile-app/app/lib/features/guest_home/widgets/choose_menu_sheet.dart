@@ -8,6 +8,7 @@ import '../../../core/guest_home/event_tables.dart';
 import '../../../core/home/home_providers.dart' show amountWithCommission, guestShareFeePct;
 import '../../../core/models/models.dart';
 import '../../../core/partners/partner_providers.dart';
+import '../../../core/partner_app/extra_layout.dart';
 import '../../../core/payments/payments.dart' show PayArgs, payDay;
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/money.dart';
@@ -62,6 +63,24 @@ class _Pick {
   }
 }
 
+/// «Pão e azeitonas e jarro de sangria».
+/// Separa a descrição do menu da linha «+ extras, só nos grupos» (16b′),
+/// que se mostra à parte, verde 900 13.
+const kGroupLineMark = '\u0001';
+
+/// A descrição e a linha dos grupos, para as linhas dos menus.
+Widget menuMetaText(String meta, {int? maxLines}) {
+  final parts = meta.split(kGroupLineMark);
+  const style = TextStyle(fontSize: 13, color: AppTheme.inkMuted);
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+    if (parts.first.trim().isNotEmpty) Text(parts.first.trim(), maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis, style: style),
+    if (parts.length > 1)
+      Text(parts[1], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF263B2D))),
+  ]);
+}
+
+String joinGroupNames(List<String> n) => n.length == 1 ? n.first : '${n.sublist(0, n.length - 1).join(', ')} e ${n.last}';
+
 /// «Escolher e pagar» / «Escolher os menus» (pedido do Rafael, 2026-11-22;
 /// mockup «Escolher o menu · popup»): popups por cima da página, para o
 /// convidado e para o organizador —
@@ -80,12 +99,32 @@ Future<void> chooseMenuAndPay(BuildContext context, WidgetRef ref, String eventI
   List<ServiceExtra> extras;
   List<MenuPerson> people;
   var legacy = false; // antes da migração 216: só a minha escolha
+  // Menus de grupo (269, 16b′): com o número dos Lugares ou mais, o preço
+  // de grupo; abaixo, os «só para grupos» não aparecem.
+  var threshold = 9;
+  final size = t.people ?? 1;
+  var layout = const ExtraLayout(extras: []);
+  var links = const <PackageLink>[];
   try {
+    threshold = await ref.read(partnerGroupThresholdForProvider(t.partnerId).future);
     packages = [
       for (final p in await ref.read(partnerPackagesForProvider(t.partnerId).future))
-        if (p.perPerson && !p.isStartingPrice) p,
+        if (p.perPerson && !p.isStartingPrice && p.availableFor(size, threshold)) p.pricedFor(size, threshold),
     ];
     extras = await ref.read(partnerExtrasForProvider(t.partnerId).future);
+    links = await ref.read(partnerPackageLinksForProvider(t.partnerId).future);
+    final structure = await ref.read(partnerExtraStructureProvider(t.partnerId).future);
+    layout = ExtraLayout(extras: extras, groups: structure.$1, placements: structure.$2);
+    // Num grupo, o que os menus de grupo incluem também (16b′).
+    if (size >= threshold) {
+      packages = [
+        for (final p in packages)
+          if (layout.groupIncludesNames(p.id, links) case final names when names.isNotEmpty)
+            p.copyWith(description: '${p.description.trim()}$kGroupLineMark+ ${joinGroupNames(names)}, só nos grupos')
+          else
+            p,
+      ];
+    }
   } catch (_) {
     packages = const [];
     extras = const [];
@@ -221,6 +260,11 @@ Future<void> chooseMenuAndPay(BuildContext context, WidgetRef ref, String eventI
         confirmExit: true,
         (_) => _ExtrasStep(
           extras: inviteExtras,
+          // O que vem incluído num dos menus escolhidos não se paga (269).
+          included: {
+            for (final e in inviteExtras)
+              if (chosenPkgs.any((k) => layout.includedIn(e.id, k, links, isGroup: size >= threshold))) e.id,
+          },
           groupPicks: groupPicks,
           picked: picked,
           base: _menusTotal([for (final p in people) if (p.iPay && p.menu) p], picks, packages) + upgrade,
@@ -418,7 +462,7 @@ class _QtyRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
               if (meta != null && meta!.isNotEmpty)
-                Text(meta!, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                menuMetaText(meta!),
               Text('$price por pessoa', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
             ]),
           ),
@@ -467,9 +511,7 @@ class _Row extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                  if (meta?.isNotEmpty == true)
-                    Text(meta!, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                  if (meta?.isNotEmpty == true) menuMetaText(meta!, maxLines: 2),
                 ]),
               ),
               const SizedBox(width: 10),
@@ -876,6 +918,9 @@ class _ExtrasStep extends StatefulWidget {
   /// O que o grupo já pediu (258): «Ana e mais 2 pediram».
   final Map<String, ({int count, List<String> names})> groupPicks;
   final Set<String> picked;
+
+  /// Os que vêm incluídos num dos menus escolhidos (269): 0 €.
+  final Set<String> included;
   final double base;
   final (int, int) step;
   final String subtitle;
@@ -886,6 +931,7 @@ class _ExtrasStep extends StatefulWidget {
     required this.extras,
     this.groupPicks = const {},
     required this.picked,
+    this.included = const {},
     required this.base,
     required this.step,
     required this.subtitle,
@@ -910,7 +956,7 @@ class _ExtrasStepState extends State<_ExtrasStep> {
   Widget _row(ServiceExtra e) => _Row(
         title: e.name,
         meta: [?_who(e), if (e.details.isNotEmpty) e.details.join(', ')].join('. '),
-        trailing: '+ ${euros(e.price)}',
+        trailing: widget.included.contains(e.id) ? 'Incluído' : '+ ${euros(e.price, cents: e.price != e.price.roundToDouble())}',
         on: _on.contains(e.id),
         onTap: () => setState(() => _on.contains(e.id) ? _on.remove(e.id) : _on.add(e.id)),
       );
@@ -919,8 +965,9 @@ class _ExtrasStepState extends State<_ExtrasStep> {
   Widget build(BuildContext context) {
     // Depois do menu: Entradas, Bebidas e Sobremesas (258), cada uma com o
     // seu grupo; sem secções, como antes.
-    final sectioned = widget.extras.any((e) => e.section != 'other');
-    final add = widget.extras.where((e) => _on.contains(e.id)).fold<double>(0, (s, e) => s + e.price);
+    // Sempre por secções (269: as fixas e as que o restaurante criou).
+    final sectioned = widget.extras.isNotEmpty;
+    final add = widget.extras.where((e) => _on.contains(e.id) && !widget.included.contains(e.id)).fold<double>(0, (s, e) => s + e.price);
     final last = !widget.payAfterMenus && _on.isEmpty;
     final go = last ? 'Guardar' : 'Continuar ${euros(widget.base + add)}';
     return SingleChildScrollView(
@@ -936,12 +983,18 @@ class _ExtrasStepState extends State<_ExtrasStep> {
         if (!sectioned)
           _Group([for (final e in widget.extras) _row(e)])
         else
-          for (final (k, label) in kExtraSections)
-            if (widget.extras.any((e) => e.section == k)) ...[
-              _Caps(label.toUpperCase()),
-              _Group([for (final e in widget.extras.where((e) => e.section == k)) _row(e)]),
-              const SizedBox(height: 16),
-            ],
+          // As secções do restaurante (269), as vazias não aparecem.
+          Consumer(builder: (context, ref, _) {
+            final structure = widget.extras.isEmpty ? null : ref.watch(partnerExtraStructureProvider(widget.extras.first.partnerId)).value;
+            final layout = ExtraLayout(extras: widget.extras, groups: structure?.$1 ?? const [], placements: structure?.$2 ?? const []);
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final s in layout.sections(hideEmpty: true)) ...[
+                _Caps(s.label.toUpperCase()),
+                _Group([for (final e in s.all) _row(e)]),
+                const SizedBox(height: 16),
+              ],
+            ]);
+          }),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(

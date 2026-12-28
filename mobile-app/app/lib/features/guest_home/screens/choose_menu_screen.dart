@@ -102,8 +102,12 @@ class _ChooseMenuScreenState extends ConsumerState<ChooseMenuScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Menus de grupo (269): o preço de grupo e os «só para grupos» pelo número dos Lugares.
+    final threshold = ref.watch(partnerGroupThresholdForProvider(t.partnerId)).value ?? 9;
+    final size = t.people ?? 1;
     final packages = (ref.watch(partnerPackagesForProvider(t.partnerId)).value ?? const <ServicePackage>[])
-        .where((p) => p.perPerson && !p.isStartingPrice)
+        .where((p) => p.perPerson && !p.isStartingPrice && p.availableFor(size, threshold))
+        .map((p) => p.pricedFor(size, threshold))
         .toList();
     final extras = ref.watch(partnerExtrasForProvider(t.partnerId)).value ?? const <ServiceExtra>[];
     final pkg = packages.where((p) => p.id == _packageId).firstOrNull;
