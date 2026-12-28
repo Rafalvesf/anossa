@@ -40,7 +40,7 @@ const _partnerColumns =
     'partner_profile_categories(partner_categories(label_pt, slug))';
 
 /// Valor de referência de quem só trabalha por orçamento (migração 203).
-const _referenceColumns = ', reference_note';
+const _referenceColumns = ', reference_note, latitude, longitude';
 
 /// Lê os parceiros com as colunas novas; antes da migração 203 correr,
 /// repete sem elas (a consulta falharia por coluna inexistente).
@@ -127,6 +127,8 @@ Partner _partnerFromRow(Map<String, dynamic> row) {
     websiteUrl: (row['website_url'] as String?)?.trim(),
     instagramUrl: (row['instagram_url'] as String?)?.trim(),
     referenceNote: row['pricing_mode'] == 'quote_only' ? (row['reference_note'] as String?)?.trim() : null,
+    latitude: (row['latitude'] as num?)?.toDouble(),
+    longitude: (row['longitude'] as num?)?.toDouble(),
   );
 }
 

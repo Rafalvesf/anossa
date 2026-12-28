@@ -35,6 +35,7 @@ import '../features/auth/screens/start_flow_screen.dart';
 import '../features/bookings/screens/couple_booking_detail_screen.dart' deferred as l4;
 import '../features/bookings/screens/couple_bookings_screen.dart' deferred as l5;
 import '../features/favorites/favorites_screen.dart' deferred as lfav;
+import '../features/map/places_map_screen.dart' deferred as lmap;
 import '../features/payments/screens/pay_screen.dart' deferred as l6;
 import '../features/partner_payments/screens/partner_payout_setup_screen.dart' deferred as l7;
 import '../features/payments/screens/pay_done_screen.dart';
@@ -751,6 +752,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/seating',
         builder: (context, state) =>lazyPage([l55.loadLibrary], () =>  PermissionGate(perm: OrganizerPerm.convidados, child: l55.SeatingScreen())),
       ),
+      // Mapa do Explorar e dos Parceiros (mockups 2026-12-27).
+      GoRoute(
+        path: '/mapa',
+        builder: (context, state) => lazyPage([lmap.loadLibrary], () => lmap.PlacesMapScreen(partners: state.uri.queryParameters['de'] == 'parceiros')),
+      ),
       // Favoritos (mockups 2026-12-27): abre na aba de onde se veio.
       GoRoute(
         path: '/favoritos',
@@ -959,7 +965,7 @@ Future<void> preloadDeferredPages() async {
   LazyPage.markLoaded(_deferredPages);
 }
 
-List<Future<void> Function()> get _deferredPages => <Future<void> Function()>[lfav.loadLibrary, l1.loadLibrary, l2.loadLibrary, l3.loadLibrary, l4.loadLibrary, l5.loadLibrary, l6.loadLibrary, l7.loadLibrary, l8.loadLibrary, l9.loadLibrary, l10.loadLibrary, l11.loadLibrary, l12.loadLibrary, l13.loadLibrary, l15.loadLibrary, l16.loadLibrary, l17.loadLibrary, l18.loadLibrary, l20.loadLibrary, l21.loadLibrary, l22.loadLibrary, l23.loadLibrary, l24.loadLibrary, l25.loadLibrary, l26.loadLibrary, l27.loadLibrary, l28.loadLibrary, l30.loadLibrary, l31.loadLibrary, l32.loadLibrary, l33.loadLibrary, l34.loadLibrary, l35.loadLibrary, l36.loadLibrary, l37.loadLibrary, l38.loadLibrary, l40.loadLibrary, l41.loadLibrary, l42.loadLibrary, l43.loadLibrary, l44.loadLibrary, l45.loadLibrary, l46.loadLibrary, l47.loadLibrary, l48.loadLibrary, l49.loadLibrary, l50.loadLibrary, l51.loadLibrary, l52.loadLibrary, l53.loadLibrary, l54.loadLibrary, l55.loadLibrary, l56.loadLibrary, l57.loadLibrary, l58.loadLibrary, l59.loadLibrary, l60.loadLibrary, l61.loadLibrary, l62.loadLibrary,
+List<Future<void> Function()> get _deferredPages => <Future<void> Function()>[lmap.loadLibrary, lfav.loadLibrary, l1.loadLibrary, l2.loadLibrary, l3.loadLibrary, l4.loadLibrary, l5.loadLibrary, l6.loadLibrary, l7.loadLibrary, l8.loadLibrary, l9.loadLibrary, l10.loadLibrary, l11.loadLibrary, l12.loadLibrary, l13.loadLibrary, l15.loadLibrary, l16.loadLibrary, l17.loadLibrary, l18.loadLibrary, l20.loadLibrary, l21.loadLibrary, l22.loadLibrary, l23.loadLibrary, l24.loadLibrary, l25.loadLibrary, l26.loadLibrary, l27.loadLibrary, l28.loadLibrary, l30.loadLibrary, l31.loadLibrary, l32.loadLibrary, l33.loadLibrary, l34.loadLibrary, l35.loadLibrary, l36.loadLibrary, l37.loadLibrary, l38.loadLibrary, l40.loadLibrary, l41.loadLibrary, l42.loadLibrary, l43.loadLibrary, l44.loadLibrary, l45.loadLibrary, l46.loadLibrary, l47.loadLibrary, l48.loadLibrary, l49.loadLibrary, l50.loadLibrary, l51.loadLibrary, l52.loadLibrary, l53.loadLibrary, l54.loadLibrary, l55.loadLibrary, l56.loadLibrary, l57.loadLibrary, l58.loadLibrary, l59.loadLibrary, l60.loadLibrary, l61.loadLibrary, l62.loadLibrary,
   // 2026-11-24: estes ficavam de fora e só se iam buscar ao abrir (eram os
   // «outros sítios» onde aparecia «Não foi possível abrir»). Um teste
   // (test/core/deferred_pages_test.dart) garante que nenhum fica de fora.

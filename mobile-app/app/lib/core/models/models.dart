@@ -932,6 +932,10 @@ class Partner {
   final String? websiteUrl;
   final String? instagramUrl;
 
+  /// Onde fica (o pino no mapa dos Parceiros, mockups 2026-12-27).
+  final double? latitude;
+  final double? longitude;
+
   /// Trabalha só por orçamento (sem pacotes com preço).
   bool get quoteOnly => startingPrice == null;
 
@@ -954,6 +958,8 @@ class Partner {
     this.referenceNote,
     this.websiteUrl,
     this.instagramUrl,
+    this.latitude,
+    this.longitude,
   });
 
   String get primaryCategoryLabel =>
