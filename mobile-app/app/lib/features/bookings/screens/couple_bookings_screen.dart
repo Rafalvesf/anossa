@@ -1290,6 +1290,7 @@ class ReviewFormSheetState extends ConsumerState<ReviewFormSheet> {
           bookingId: widget.booking.id,
           rating: _rating,
           comment: comment,
+          partnerId: widget.booking.partnerId,
         );
       } else {
         await submitReview(
@@ -1297,6 +1298,7 @@ class ReviewFormSheetState extends ConsumerState<ReviewFormSheet> {
           bookingId: widget.booking.id,
           rating: _rating,
           comment: comment,
+          partnerId: widget.booking.partnerId,
         );
       }
       if (mounted) Navigator.of(context).pop();

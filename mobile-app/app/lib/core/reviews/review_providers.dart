@@ -65,6 +65,7 @@ Future<void> submitReview(
   required String bookingId,
   required int rating,
   String? comment,
+  String? partnerId,
 }) async {
   await supabase.rpc('submit_review', params: {
     'p_booking_id': bookingId,
@@ -72,6 +73,8 @@ Future<void> submitReview(
     'p_comment': comment,
   });
   ref.invalidate(reviewForBookingProvider(bookingId));
+  // O perfil do parceiro mostra logo a avaliação nova.
+  if (partnerId != null) ref.invalidate(publicReviewsForPartnerProvider(partnerId));
 }
 
 /// Corrigir a própria avaliação depois de enviada
@@ -84,6 +87,7 @@ Future<void> updateReview(
   required String bookingId,
   required int rating,
   String? comment,
+  String? partnerId,
 }) async {
   await supabase.rpc('update_review', params: {
     'p_review_id': reviewId,
@@ -91,6 +95,8 @@ Future<void> updateReview(
     'p_comment': comment,
   });
   ref.invalidate(reviewForBookingProvider(bookingId));
+  // O perfil do parceiro mostra logo a avaliação editada.
+  if (partnerId != null) ref.invalidate(publicReviewsForPartnerProvider(partnerId));
 }
 
 /// A minha avaliação deste parceiro (16g: «A TUA AVALIAÇÃO» no perfil), a
