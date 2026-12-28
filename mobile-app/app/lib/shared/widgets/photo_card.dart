@@ -79,7 +79,12 @@ class PhotoCard extends StatelessWidget {
     this.frameTone,
     this.filled = false,
     this.coverHeight = photoHeight,
+    this.avatarSquare = false,
   });
+
+  /// Logótipo quadrado (parceiros, mockups 2026-12-27): cantos 6, aro
+  /// branco 3 e a sombra das fotos. Sem isto, redondo (pessoas).
+  final bool avatarSquare;
 
   /// Altura da foto (170 em «Meus eventos»).
   final double coverHeight;
@@ -140,11 +145,11 @@ class PhotoCard extends StatelessWidget {
     final cover = SizedBox(
       height: coverHeight,
       child: Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
-        // Cantos retos (2026-11-30).
-        // Sombra suave só na foto (regra 2026-12-27, AppTheme.photoShadow).
+        // Cantos 6 e a sombra suave só na foto (regra 2026-12-27,
+        // AppTheme.photoShadow; mockups do Explorar e dos Parceiros).
         DecoratedBox(
-          decoration: const BoxDecoration(boxShadow: AppTheme.photoShadow),
-          child: ClipRect(child: photo),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+          child: ClipRRect(borderRadius: BorderRadius.circular(6), child: photo),
         ),
         if (leftTag != null) Positioned(left: 10, top: 10, child: leftTag!),
         if (rightTag != null) Positioned(right: 10, top: 10, child: rightTag!),
@@ -153,11 +158,17 @@ class PhotoCard extends StatelessWidget {
           Positioned(
             left: 12,
             bottom: -22,
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-              child: avatar,
-            ),
+            child: avatarSquare
+                ? Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(3), child: avatar),
+                  )
+                : Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: avatar,
+                  ),
           ),
       ]),
     );

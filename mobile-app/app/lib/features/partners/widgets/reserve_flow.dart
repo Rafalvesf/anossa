@@ -431,7 +431,15 @@ class _ReserveFlowSheetState extends ConsumerState<ReserveFlowSheet> {
   bool get _paysDeposit => !widget.quote && widget.package != null && !_each && !_noDeposit && (_total ?? 0) > 0;
 
   /// Há o que pagar no fim (o sinal, ou tudo nas categorias sem sinal).
-  bool get _paysNow => !widget.quote && widget.package != null && !_each && (_total ?? 0) > 0;
+  bool get _paysNow => !widget.quote && widget.package != null && !_each && (_total ?? 0) > 0 && _payOpensAt == null;
+
+  /// Restaurantes (268): o pagamento só abre 60 dias antes do jantar.
+  /// `null` quando já abriu (ou não é restaurante).
+  DateTime? get _payOpensAt {
+    if (!widget.restaurant) return null;
+    final o = restaurantPayOpensAt(_event?.eventDate ?? _date);
+    return o != null && DateTime.now().isBefore(o) ? o : null;
+  }
   double get _deposit => double.parse(((_total ?? 0) * widget.depositPct / 100).toStringAsFixed(2));
 
   FeeConfig? get _fee => ref.read(organizerFeeForPartnerProvider(widget.partnerId)).value;
@@ -1569,11 +1577,13 @@ class _ReserveFlowSheetState extends ConsumerState<ReserveFlowSheet> {
       title = 'Reserva feita';
       final due = d?.subtract(const Duration(days: 2));
       text = _each
-          ? '$name aceita ou recusa e avisamos-te. Cada convite escolhe os menus e paga a sua parte${due != null ? ' até ${reserveShortDay(due).toLowerCase()}' : ''}${widget.restaurant ? '; depois de pagar, já não se cancela' : ''}.'
+          ? '$name aceita ou recusa e avisamos-te. Cada convite escolhe os menus e paga a sua parte${_payOpensAt != null ? ' a partir de ${reserveShortDay(_payOpensAt!).toLowerCase()}' : ''}${due != null ? ' até ${reserveShortDay(due).toLowerCase()}' : ''}${widget.restaurant ? '; depois de pagar, já não se cancela' : ''}.'
           : widget.package == null
               ? '$name aceita ou recusa e avisamos-te. Depois, cada convidado escolhe o seu menu na app.'
               : _noDeposit && widget.restaurant
-                  ? '$name aceita ou recusa e avisamos-te. Depois escolhes os menus e pagas logo, até 2 dias antes (avisamos 7 dias antes, 3 dias antes e no último dia). Tens 48 h depois de pagar para cancelar com tudo devolvido; depois, a devolução é parcial.'
+                  ? (_payOpensAt != null
+                      ? '$name aceita ou recusa e avisamos-te. Depois escolhes os menus; pagas a partir de ${reserveShortDay(_payOpensAt!).toLowerCase()} (60 dias antes) e até 2 dias antes, e avisamos-te quando abrir. Tens 48 h depois de pagar para cancelar com tudo devolvido; depois, a devolução é parcial.'
+                      : '$name aceita ou recusa e avisamos-te. Depois escolhes os menus e pagas logo, até 2 dias antes (avisamos 7 dias antes, 3 dias antes e no último dia). Tens 48 h depois de pagar para cancelar com tudo devolvido; depois, a devolução é parcial.')
               : _noDeposit
                   ? '$name aceita ou recusa e avisamos-te. Sem sinal: pagas tudo de uma vez, nos 6 dias antes do prazo. Depois de pagar, já não se cancela.'
                   : '$name $responds. Sem o sinal, $name pode aceitar outro pedido para este dia: pagas em Reservas, até 30 dias antes do evento.';

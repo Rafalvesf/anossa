@@ -1,6 +1,8 @@
 import 'choose_menu_sheet.dart' show chooseMenuAndPay;
 import '../../../shared/widgets/venue_map.dart' show VenueMap;
 import '../../../shared/widgets/page_kit.dart';
+import '../../../core/events/event_people.dart';
+import '../../../shared/widgets/section_frame.dart' show TabEmptyState;
 import '../../../shared/widgets/v2_kit.dart' show V2Avatar, softCard;
 import 'package:copo_dagua_app/shared/hero_icons.dart';
 import 'dart:async';
@@ -853,3 +855,44 @@ class GuestTablesAlerts extends ConsumerWidget {
   }
 }
 
+
+/// Aba «Quem vai» do painel do convidado (mockups 2026-12-27): quem
+/// confirmou que eu posso ver (amigos primeiro; foto 44, nome 16) e quantos
+/// vão ao todo.
+class GuestGoingTab extends ConsumerWidget {
+  final String eventId;
+  const GuestGoingTab({super.key, required this.eventId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final people = ref.watch(eventAttendeesProvider(eventId)).value ?? const <EventPerson>[];
+    final total = ref.watch(eventGoingCountProvider(eventId)).value ?? people.length;
+    if (total == 0) {
+      return const TabEmptyState(
+        title: 'Ainda ninguém confirmou',
+        text: 'Quem disser que vai aparece aqui.',
+        action: SizedBox.shrink(),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      KitCaps('Vão ($total)'),
+      for (final p in people)
+        Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.line))),
+          child: Row(children: [
+            V2Avatar(p.name, size: 44, imageUrl: p.avatarUrl),
+            const SizedBox(width: 12),
+            Expanded(child: Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink))),
+            if (p.isFriend) const SoftPill('Segues', SoftTone.green),
+          ]),
+        ),
+      if (total > people.length)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text('E mais ${total - people.length} ${total - people.length == 1 ? 'pessoa' : 'pessoas'}.',
+              style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+        ),
+    ]);
+  }
+}

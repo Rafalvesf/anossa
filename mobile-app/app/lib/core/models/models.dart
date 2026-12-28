@@ -932,6 +932,10 @@ class Partner {
   final String? websiteUrl;
   final String? instagramUrl;
 
+  /// Onde fica (o pino no mapa dos Parceiros, mockups 2026-12-27).
+  final double? latitude;
+  final double? longitude;
+
   /// Trabalha só por orçamento (sem pacotes com preço).
   bool get quoteOnly => startingPrice == null;
 
@@ -954,6 +958,8 @@ class Partner {
     this.referenceNote,
     this.websiteUrl,
     this.instagramUrl,
+    this.latitude,
+    this.longitude,
   });
 
   String get primaryCategoryLabel =>
@@ -1305,7 +1311,24 @@ class Review {
   final String? location;
   final int? estimatedGuests;
 
+  /// Os 4 critérios (migração 273): comida, atendimento, ambiente,
+  /// qualidade e preço; a média com casas (4,3) e até 6 fotos.
+  final int? food;
+  final int? service;
+  final int? ambience;
+  final int? value;
+  final double? average;
+  final List<String> photos;
+
+  bool get hasCriteria => food != null && service != null && ambience != null && value != null;
+
   const Review({
+    this.food,
+    this.service,
+    this.ambience,
+    this.value,
+    this.average,
+    this.photos = const [],
     required this.id,
     required this.bookingId,
     required this.partnerId,
@@ -1358,6 +1381,12 @@ class Review {
           : DateTime.parse(event!['wedding_date'] as String),
       location: event?['location'] as String?,
       estimatedGuests: event?['estimated_guests'] as int?,
+      food: (row['rating_food'] as num?)?.toInt(),
+      service: (row['rating_service'] as num?)?.toInt(),
+      ambience: (row['rating_ambience'] as num?)?.toInt(),
+      value: (row['rating_value'] as num?)?.toInt(),
+      average: (row['rating_avg'] as num?)?.toDouble(),
+      photos: [for (final p in (row['photos'] as List? ?? const [])) '$p'],
     );
   }
 }
@@ -1542,8 +1571,12 @@ class CoupleBooking {
 
   /// Sem sinal (pagamento único): só se paga nos 6 dias antes do prazo,
   /// como o resto (migração 205). Com sinal, paga-se quando quiser.
-  DateTime? get depositOpensAt =>
-      depositIsFull && !isRestaurant ? pendingDepositDueAt?.toLocal().subtract(const Duration(days: 6)) : null;
+  /// Restaurantes (pedido do Rafael, 2026-12-27; migração 268): o
+  /// pagamento só abre 60 dias antes do jantar, porque a Stripe só guarda o
+  /// dinheiro 90 dias e ele fica cativo até 2 dias depois.
+  DateTime? get depositOpensAt => isRestaurant
+      ? restaurantPayOpensAt(serviceDate)
+      : depositIsFull ? pendingDepositDueAt?.toLocal().subtract(const Duration(days: 6)) : null;
   bool get depositOpen => depositOpensAt == null || !DateTime.now().isBefore(depositOpensAt!);
 
   /// Prazo do sinal pendente (`payments.due_at`) — para os "Pagamentos
@@ -1565,7 +1598,8 @@ class CoupleBooking {
 
   /// O restante só se paga nos 6 dias antes do prazo (fica cativo até ao
   /// prazo, dentro dos 7 dias que a Stripe deixa) — migração 204.
-  DateTime? get finalPaymentOpensAt => isRestaurant ? null : finalPaymentDueAt?.subtract(const Duration(days: 6));
+  DateTime? get finalPaymentOpensAt =>
+      isRestaurant ? restaurantPayOpensAt(serviceDate) : finalPaymentDueAt?.subtract(const Duration(days: 6));
   bool get finalPaymentOpen => finalPaymentOpensAt == null || !DateTime.now().isBefore(finalPaymentOpensAt!);
 
   const CoupleBooking({
@@ -1996,4 +2030,13 @@ class Budget {
   double get remaining => total - spent;
 
   double get progress => total == 0 ? 0 : (spent / total).clamp(0, 1);
+}
+
+
+/// Dia em que abre o pagamento de uma reserva de restaurante: 60 dias antes
+/// do jantar (migração 268). `null` sem data.
+DateTime? restaurantPayOpensAt(DateTime? eventDate) {
+  if (eventDate == null) return null;
+  final d = eventDate.toLocal();
+  return DateTime(d.year, d.month, d.day).subtract(const Duration(days: 60));
 }

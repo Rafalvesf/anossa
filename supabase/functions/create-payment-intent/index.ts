@@ -115,6 +115,20 @@ Deno.serve(async (req) => {
     const { data: r } = await supabase.rpc("booking_is_restaurant", { p_booking_id: payment.booking_id });
     restaurant = r === true;
   }
+  // Restaurantes (268, 2026-12-27): o pagamento só abre 60 dias antes do
+  // jantar. O dinheiro fica na À Nossa! até 2 dias depois e a Stripe só o
+  // guarda 90 dias.
+  if (restaurant && payment.booking_id) {
+    const { data: bk } = await supabase.from("bookings").select("event_date").eq("id", payment.booking_id).single();
+    const ev = (bk as { event_date?: string } | null)?.event_date;
+    if (ev) {
+      const opens = new Date(`${ev}T00:00:00Z`);
+      opens.setUTCDate(opens.getUTCDate() - 60);
+      if (Date.now() < opens.getTime()) {
+        return json({ error: "not_open_yet", opens_at: opens.toISOString() }, 409);
+      }
+    }
+  }
   if (!restaurant && (payment.type === "final_payment" || payInFull) && payment.due_at) {
     const opensAt = new Date(payment.due_at as string).getTime() - 6 * 24 * 3600 * 1000;
     if (Date.now() < opensAt) {
@@ -130,7 +144,7 @@ Deno.serve(async (req) => {
   } | null;
   if (!partner) return json({ error: "not_found" }, 404);
   // O organizador pode pagar mesmo que o parceiro ainda não tenha ativado
-  // os pagamentos (2026-10-25): o dinheiro fica na À Nossa! até 3 dias
+  // os pagamentos (2026-10-25): o dinheiro fica na À Nossa! até 2 dias
   // depois do evento e só é transferido quando a conta dele estiver ativa.
 
   const stripe = stripeClient();
@@ -347,7 +361,7 @@ Deno.serve(async (req) => {
         : `${label} — pedido de reserva · ${partner.business_name}`).trim(),
       receipt_email: user.email ?? undefined,
       // Pagamento antecipado (2026-10-25, migração 119): o dinheiro fica na
-      // À Nossa! e só é transferido ao parceiro 3 dias depois do evento,
+      // À Nossa! e só é transferido ao parceiro 2 dias depois do evento,
       // sem disputa (`release-partner-funds`). Antes ia logo para o parceiro.
       ...(payment.booking_id ? { transfer_group: payment.booking_id as string } : {}),
       metadata: {

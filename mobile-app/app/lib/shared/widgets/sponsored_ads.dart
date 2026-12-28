@@ -146,7 +146,10 @@ class SponsoredBanner extends StatelessWidget {
 /// «Patrocinado» na foto.
 class SponsoredSquareCard extends StatelessWidget {
   final AppCard card;
-  const SponsoredSquareCard({super.key, required this.card});
+
+  /// O lado da foto: 220 no «Para ti» (mockup 2026-12-27).
+  final double size;
+  const SponsoredSquareCard({super.key, required this.card, this.size = 150});
 
   @override
   Widget build(BuildContext context) => AdViewGate(
@@ -157,22 +160,25 @@ class SponsoredSquareCard extends StatelessWidget {
           child: SnappyTap(
             onTap: () => _openAd(context, card),
             child: SizedBox(
-              width: 150,
+              width: size,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Container(
-                  width: 150,
-                  height: 150,
-                  decoration: const BoxDecoration(boxShadow: AppTheme.photoShadow),
-                  child: Stack(fit: StackFit.expand, children: [
-                    _adPhoto(card),
-                    const Positioned(left: 8, top: 8, child: SponsoredTag()),
-                  ]),
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Stack(fit: StackFit.expand, children: [
+                      _adPhoto(card),
+                      const Positioned(left: 10, top: 10, child: SponsoredTag()),
+                    ]),
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(card.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                    style: TextStyle(fontSize: size >= 200 ? 19 : 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
                 if (card.body?.isNotEmpty == true)
                   Text(card.body!,
                       maxLines: 2,

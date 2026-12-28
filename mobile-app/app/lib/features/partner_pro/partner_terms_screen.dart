@@ -285,7 +285,7 @@ class _PartnerTermsScreenState extends ConsumerState<PartnerTermsScreen> {
           for (final (a, b) in const [
             ('Reservas de grupos', 'O organizador reserva na app, com o dia, a hora e as pessoas.'),
             ('Menus por pessoa', 'Cada convidado escolhe o menu e diz as alergias antes de chegar.'),
-            ('Pago antes de chegar', 'Cada um paga a sua parte na app e recebes 3 dias depois do evento.'),
+            ('Pago antes de chegar', 'Cada um paga a sua parte na app e recebes 2 dias depois do evento.'),
           ])
             Container(
               decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.line))),

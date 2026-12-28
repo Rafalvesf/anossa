@@ -8,7 +8,7 @@ import '../../../core/guest_home/event_tables.dart';
 import '../../../core/home/home_providers.dart' show amountWithCommission, guestShareFeePct;
 import '../../../core/models/models.dart';
 import '../../../core/partners/partner_providers.dart';
-import '../../../core/payments/payments.dart' show PayArgs;
+import '../../../core/payments/payments.dart' show PayArgs, payDay;
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/money.dart';
 import '../../../shared/widgets/island_sheet.dart';
@@ -283,6 +283,14 @@ Future<void> chooseMenuAndPay(BuildContext context, WidgetRef ref, String eventI
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(anyIPay || people.any((p) => p.menu) ? 'Menus guardados.' : 'Alergias guardadas.')),
       );
+      return;
+    }
+    // O pagamento só abre 60 dias antes do jantar (268): os menus ficam
+    // guardados e avisamos no dia em que abre.
+    if (!t.paymentOpen) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Menus guardados. Pagas a partir de ${payDay(t.paymentOpensAt!)}; avisamos-te nesse dia.'),
+      ));
       return;
     }
     final Object? back;
