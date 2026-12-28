@@ -97,6 +97,25 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
 
   bool get _pending => d.slot != 'ok';
 
+  /// Em cima da hora (menos de 2 dias para o jantar): quem reserva paga já e
+  /// a mesa fica guardada 15 min; os outros pagam até 2 h antes (274).
+  bool get _short {
+    final n = DateTime.now();
+    return d.date.subtract(const Duration(days: 2)).isBefore(DateTime(n.year, n.month, n.day));
+  }
+
+  DateTime get _start {
+    final p = d.time.split(':');
+    return DateTime(d.date.year, d.date.month, d.date.day, int.tryParse(p.first) ?? 20, p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+  }
+
+  DateTime get _othersUntil => _start.subtract(const Duration(hours: 2));
+  DateTime get _holdUntil => d.result?.holdUntil ?? DateTime.now().add(const Duration(minutes: 15));
+  bool get _under24h => DateTime.now().isAfter(_start.subtract(const Duration(hours: 24)));
+
+  /// «até Qua 7 jan» ou, em cima da hora, «até às 18:30».
+  String get _othersUntilText => _short ? 'até às ${_hm(_othersUntil)}' : 'até ${tableDay(_payUntil)}';
+
   DateTime get _changeUntil {
     final p = d.time.split(':');
     return DateTime(d.date.year, d.date.month, d.date.day, int.tryParse(p.first) ?? 20, int.tryParse(p.last) ?? 0)
@@ -193,12 +212,14 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
           else
             _PayBar(
               primary: _pending ? 'Enviar pedido' : (_beforeOpen ? 'Guardar e reservar' : 'Pagar'),
-              secondary: _pending || _beforeOpen ? null : 'Pagar mais tarde',
+              secondary: _pending || _beforeOpen || _short ? null : 'Pagar mais tarde',
               note: _pending
                   ? 'A ${d.partnerName} confirma se tem mesa. Só pagas depois.'
                   : _beforeOpen
                       ? 'Pagas a partir de ${tableDay(_payOpens)}, até ${tableDay(_payUntil)}'
-                      : null,
+                      : _short
+                          ? 'Guardada até às ${_hm(_holdUntil)}'
+                          : null,
               busy: _busy,
               onPrimary: () => _finish(payNow: !_pending && !_beforeOpen),
               onSecondary: () => _finish(payNow: false),
@@ -493,6 +514,20 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
         child: Text('${d.partnerName}, ${tableDay(d.date)} ${d.time}', style: _meta13),
       ),
+      if (_short && !_pending)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(color: const Color(0xFFFDF1DC), borderRadius: BorderRadius.circular(6)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('O jantar é ${tableDay(d.date).toLowerCase()}: pagas já',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00))),
+              const SizedBox(height: 2),
+              Text('A mesa fica guardada 15 min, até às ${_hm(_holdUntil)}. Sem pagamento, fica livre.', style: _meta13),
+            ]),
+          ),
+        ),
       const Padding(padding: EdgeInsets.fromLTRB(20, 24, 20, 4), child: Text('O TEU', style: _caps)),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -523,14 +558,18 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Text('Quem pede fica com ele. Se ninguém o pagar até ${tableDay(_payUntil)}, sai da reserva e podem pedi-lo à mesa.',
+          child: Text('Quem pede fica com ele. Se ninguém o pagar ${_short ? 'até às ${_hm(_othersUntil)} (2 h antes)' : 'até ${tableDay(_payUntil)}'}, sai da reserva e podem pedi-lo à mesa.',
               style: _meta13),
         ),
       ],
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
         child: Text(
-          'Podes mudar até 12 h antes (${tableDay(_changeUntil)} ${_hm(_changeUntil)}). Depois de pagares, tens 48 h para cancelar e receber tudo de volta.',
+          _short
+              ? (_under24h
+                  ? 'O jantar é daqui a menos de 24 h: depois de pagares, já não há reembolso.'
+                  : 'O jantar é daqui a menos de 48 h: se cancelares depois de pagar, 20 % ficam para ${d.partnerName}. A menos de 24 h já não há reembolso.')
+              : 'Podes mudar até 12 h antes (${tableDay(_changeUntil)} ${_hm(_changeUntil)}). Depois de pagares, tens 48 h para cancelar e receber tudo de volta. A menos de 24 h do jantar já não há reembolso.',
           style: _meta13,
         ),
       ),
@@ -616,7 +655,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
         setState(() => _done = _Done.pending);
       } else if (_beforeOpen) {
         setState(() => _done = _Done.saved);
-      } else if (payNow && r.paymentId != null) {
+      } else if ((payNow || r.payNow) && r.paymentId != null) {
         final res = await openPaymentFlow(context, ref, r.paymentId!, onPaid: (ctx) => Navigator.of(ctx).pop('paid'));
         if (!mounted) return;
         setState(() => _done = res == 'paid' ? _Done.paid : _Done.later);
@@ -659,11 +698,14 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
     final pending = _done == _Done.pending;
     final saved = _done == _Done.saved;
     final mineOnly = d.eachPays;
+    final held = !paid && !pending && !saved && _short;
     final title = paid
         ? (mineOnly ? (d.menuCount == 1 ? 'O teu menu está pago' : 'Os teus menus estão pagos') : 'Mesa reservada')
         : pending
             ? 'Pedido enviado'
-            : 'Mesa reservada';
+            : held
+                ? 'Mesa guardada'
+                : 'Mesa reservada';
     final line = paid
         ? (mineOnly
             ? (d.menuCount == 1 ? 'O teu. Faltam os outros convidados.' : 'O teu e os de quem trazes. Faltam os outros convidados.')
@@ -672,20 +714,24 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
             ? 'São ${d.people} pessoas: ${d.partnerName} confirma se tem mesa. Ainda não pagaste nada.'
             : saved
                 ? '${d.partnerName} tem lugar: já está confirmada. Ainda não pagaste nada.'
-                : '${d.partnerName} tem lugar: já está confirmada. Pagas até ${tableDay(_payUntil)}.';
+                : held
+                    ? '${d.partnerName} tem lugar. Paga até às ${_hm(_holdUntil)} para a mesa ficar tua.'
+                    : '${d.partnerName} tem lugar: já está confirmada. Pagas até ${tableDay(_payUntil)}.';
     final rows = <(String, Widget)>[
       ('Evento', Text(d.eventName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink))),
       ('Quando', Text('${tableDay(d.date)} ${d.time}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink))),
       ('Pessoas', Text('${d.people}, contigo', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink))),
       if (!paid || !mineOnly)
-        ('Estado', pending ? const _StatePill('À espera', pending: true) : const _StatePill('Confirmada')),
+        ('Estado', pending || held ? _StatePill(held ? 'Guardada' : 'À espera', pending: true) : const _StatePill('Confirmada')),
       if (!paid || !mineOnly)
         ('Quem paga', Text(d.eachPays ? 'Cada um o seu' : 'Pagas tu', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink))),
       (
         paid ? (mineOnly ? 'Pagaste' : 'Pago') : (d.eachPays ? 'A tua parte' : (saved || pending ? 'A pagar' : 'Por pagar')),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(
-            !paid && !saved && !pending ? '${_eurC(totalWithFee)}, até ${tableDay(_payUntil)}' : _eurC(totalWithFee),
+            !paid && !saved && !pending
+                ? '${_eurC(totalWithFee)}, ${held ? 'até às ${_hm(_holdUntil)}' : 'até ${tableDay(_payUntil)}'}'
+                : _eurC(totalWithFee),
             style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
@@ -703,7 +749,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
         ('${d.partnerName} responde em 24 h', 'Grupos a partir de ${d.groupThreshold} pessoas. Avisamos-te quando aceitar.'),
       ('Convida quem vem', d.eachPays ? 'Cada um escolhe o seu menu na app.' : 'Cada um vê o menu que lhe calhou e pode mudar.'),
       if (_beforeOpen) ('Pagas a partir de ${tableDay(_payOpens)}', '60 dias antes do jantar. Avisamos-te nesse dia.'),
-      ('Até ${tableDay(_payUntil)}',
+      (_short ? 'Até às ${_hm(_othersUntil)}' : 'Até ${tableDay(_payUntil)}',
           d.eachPays ? 'Quem não pagar sai da reserva. Se ninguém pagar, a reserva cancela.' : 'Sem pagamento até lá, cancelamos a reserva.'),
     ];
     final mascot = paid ? Estrela.piscar : Estrela.contente;
@@ -738,7 +784,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
         const SizedBox(height: 8),
         Row(children: [
           Expanded(child: Text('${d.menuCount} de ${d.people} menus pagos', style: _name16)),
-          Text('até ${tableDay(_payUntil)}', style: _meta13),
+          Text(_othersUntilText, style: _meta13),
         ]),
         const SizedBox(height: 8),
         AppProgressBar(value: d.people == 0 ? 0 : d.menuCount / d.people),
@@ -779,7 +825,10 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
       ],
       if (!paid && !saved && !pending) ...[
         const SizedBox(height: 12),
-        const Text('Sem pagamento até lá, cancelamos a reserva. Lembramos-te 7 dias antes, 3 dias antes e no último dia.',
+        Text(
+            held
+                ? 'O jantar é ${tableDay(d.date).toLowerCase()}: sem pagamento em 15 min, a mesa fica livre para outros.'
+                : 'Sem pagamento até lá, cancelamos a reserva. Lembramos-te 7 dias antes, 3 dias antes e no último dia.',
             style: _meta13),
       ],
     ];
@@ -793,7 +842,9 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
                   Expanded(child: _GreenBtn('Convidar', big: true, onTap: _invite)),
                 ]),
               ]
-            : [
+            : held
+                ? [_GreenBtn('Pagar agora', big: true, onTap: _payLater)]
+                : [
                 _GreenBtn('Pagar agora', big: true, onTap: _payLater),
                 const SizedBox(height: 10),
                 _OutlineBtn('Convidar', big: true, onTap: _invite),

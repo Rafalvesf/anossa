@@ -187,6 +187,10 @@ class TableReserveResult {
   final double amount;
   final DateTime? payOpensOn;
   final DateTime? payUntil;
+  /// Em cima da hora (menos de 2 dias): paga-se já.
+  final bool payNow;
+  /// Até quando a mesa fica guardada à espera do pagamento (15 min).
+  final DateTime? holdUntil;
   const TableReserveResult({
     required this.status,
     this.bookingId,
@@ -195,6 +199,8 @@ class TableReserveResult {
     this.amount = 0,
     this.payOpensOn,
     this.payUntil,
+    this.payNow = false,
+    this.holdUntil,
   });
 
   bool get confirmed => status == 'confirmed';
@@ -254,12 +260,14 @@ Future<TableReserveResult> reserveTable(TableDraft d, List<ServicePackage> order
       paymentId: r['payment_id'] as String?,
       amount: (r['amount'] as num?)?.toDouble() ?? 0,
       payOpensOn: DateTime.tryParse('${r['pay_opens_on'] ?? ''}'),
-      payUntil: DateTime.tryParse('${r['pay_until'] ?? ''}'),
+      payUntil: DateTime.tryParse('${r['pay_until'] ?? ''}')?.toLocal(),
+      payNow: r['pay_now'] == true,
+      holdUntil: DateTime.tryParse('${r['hold_until'] ?? ''}')?.toLocal(),
     );
   } on PostgrestException catch (x) {
     throw TableReserveError(switch (x.message) {
       'no_room' => 'Já não há lugar a essa hora. Escolhe outra.',
-      'too_late' => 'Esse dia já passou. Escolhe outro.',
+      'too_late' => 'Reserva-se até 30 min antes. Escolhe outra hora.',
       'closed' => 'Os menus desta reserva já fecharam.',
       'group_only' => 'Há um menu só para grupos.',
       'too_many_menus' => 'Há mais menus do que pessoas.',

@@ -834,7 +834,7 @@ void main() {
       ));
 
   // Reservar mesa (17, 17e e 20).
-  TableChooseArgs tableArgs() {
+  TableChooseArgs tableArgs({DateTime? date}) {
     const menus = [
       ServicePackage(id: 'tm1', partnerId: 'pt', name: 'Menu Tasca', price: 18, priceUnit: 'person', includes: ['Prato do dia', 'uma bebida', 'café']),
       ServicePackage(id: 'tm2', partnerId: 'pt', name: 'Menu Petiscos', price: 22, priceUnit: 'person', includes: ['5 petiscos para partilhar e bebida'], position: 1),
@@ -843,7 +843,7 @@ void main() {
     final d = TableDraft(
       partnerId: 'pt',
       partnerName: 'Tasca do Bairro',
-      date: DateTime(2027, 1, 9),
+      date: date ?? DateTime(2027, 1, 9),
       time: '20:30',
       people: 6,
       eachPays: false,
@@ -866,6 +866,17 @@ void main() {
         }
       }));
   testWidgets('60c_mesa_resumo', (t) => _shoot(t, '60c_mesa_resumo', couple, '/reservar-mesa', extra: tableArgs(),
+      after: (t) async {
+        for (final x in ['Próximo menu', 'Próximo menu', 'Para dividir', 'Ver e pagar']) {
+          await _tapText(x)(t);
+          for (var i = 0; i < 6; i++) {
+            await t.pump(const Duration(milliseconds: 120));
+          }
+        }
+      }));
+  // 20‴ Em cima da hora: amanhã, paga-se já (274).
+  testWidgets('60d_mesa_resumo_amanha', (t) => _shoot(t, '60d_mesa_resumo_amanha', couple, '/reservar-mesa',
+      extra: tableArgs(date: DateTime.now().add(const Duration(days: 1))),
       after: (t) async {
         for (final x in ['Próximo menu', 'Próximo menu', 'Para dividir', 'Ver e pagar']) {
           await _tapText(x)(t);

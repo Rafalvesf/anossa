@@ -18,7 +18,13 @@ const _wd = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const _mo = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /// «Sex 9 jan» (DESIGN.md §0: sem vírgula).
-String tableDay(DateTime d) => '${_wd[d.weekday - 1]} ${d.day} ${_mo[d.month - 1]}';
+String tableDay(DateTime d) {
+  final n = DateTime.now();
+  final diff = DateTime(d.year, d.month, d.day).difference(DateTime(n.year, n.month, n.day)).inDays;
+  if (diff == 0) return 'Hoje';
+  if (diff == 1) return 'Amanhã';
+  return '${_wd[d.weekday - 1]} ${d.day} ${_mo[d.month - 1]}';
+}
 
 const _ink = AppTheme.ink;
 const _muted = AppTheme.inkMuted;
@@ -111,6 +117,11 @@ class _TableReserveSheetState extends ConsumerState<_TableReserveSheet> {
   static int _mins(String hhmm) {
     final p = hhmm.split(':');
     return (int.tryParse(p.first) ?? 0) * 60 + (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+  }
+
+  static bool _isToday(DateTime d) {
+    final n = DateTime.now();
+    return d.year == n.year && d.month == n.month && d.day == n.day;
   }
 
   static String _hhmm(int m) => '${((m ~/ 60) % 24).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
@@ -420,7 +431,11 @@ class _TableReserveSheetState extends ConsumerState<_TableReserveSheet> {
             WheelColumn(label: 'MINUTOS', options: mins, value: m, onChanged: (v) => setState(() => _wheel = '$h:$v')),
           ],
         ),
-      if (day != null) ...[
+      if (_isToday(_date) && slots.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('Reserva-se até 30 min antes: hoje, a partir das ${slots.first}. Só aparecem as horas em que está aberto.',
+            style: const TextStyle(fontSize: 13, color: _muted)),
+      ] else if (day != null) ...[
         const SizedBox(height: 8),
         Text('Abre das ${day.$1} às ${day.$2}. A roda só mostra as horas em que está aberto.',
             style: const TextStyle(fontSize: 13, color: _muted)),
