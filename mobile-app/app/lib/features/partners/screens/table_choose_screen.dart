@@ -192,7 +192,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
             )
           else
             _PayBar(
-              primary: _pending ? 'Enviar pedido' : (_beforeOpen ? 'Guardar os menus' : 'Pagar'),
+              primary: _pending ? 'Enviar pedido' : (_beforeOpen ? 'Guardar e reservar' : 'Pagar'),
               secondary: _pending || _beforeOpen ? null : 'Pagar mais tarde',
               note: _pending
                   ? 'A ${d.partnerName} confirma se tem mesa. Só pagas depois.'
@@ -1231,7 +1231,7 @@ class _CountBar extends StatelessWidget {
 }
 
 /// Barra fixa do «Está tudo?»: «Pagar» e «Pagar mais tarde» (20), ou
-/// «Guardar os menus» antes dos 60 dias (20′), ou «Enviar pedido» nos
+/// «Guardar e reservar» antes dos 60 dias (20′), ou «Enviar pedido» nos
 /// grupos.
 class _PayBar extends StatelessWidget {
   final String primary;

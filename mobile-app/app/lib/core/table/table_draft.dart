@@ -8,7 +8,7 @@ import '../supabase/supabase_config.dart';
 /// Reservar mesa num restaurante (mockups 18, 16b, 17–17f e 20; migração
 /// 274): o dia e a hora, as pessoas e quem paga, os menus por quantidade,
 /// os extras de cada menu e o «Para dividir». Fica tudo aqui até ao fim
-/// (Pagar, Pagar mais tarde ou Guardar os menus), que reserva de uma vez.
+/// (Pagar, Pagar mais tarde ou Guardar e reservar), que reserva de uma vez.
 class TableDraft extends ChangeNotifier {
   final String partnerId;
   final String partnerName;
