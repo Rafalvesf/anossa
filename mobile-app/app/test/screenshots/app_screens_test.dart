@@ -45,6 +45,8 @@ import 'package:copo_dagua_app/core/partner_profile/partner_profile_controller.d
 import 'package:copo_dagua_app/core/partner_venue_tables/partner_venue_tables_controller.dart';
 import 'package:copo_dagua_app/core/partners/favorite_partners_controller.dart';
 import 'package:copo_dagua_app/core/partners/partner_providers.dart';
+import 'package:copo_dagua_app/core/partner_app/extra_layout.dart' show partnerExtraStructureProvider;
+import 'package:copo_dagua_app/core/table/table_draft.dart';
 import 'package:copo_dagua_app/core/platform/maintenance_controller.dart';
 import 'package:copo_dagua_app/core/reviews/review_providers.dart';
 import 'package:copo_dagua_app/core/router.dart';
@@ -462,6 +464,20 @@ List<Override> _overrides(AuthState auth) => [
             ServicePackage(id: 'sp2', partnerId: 'p0', name: 'Pacote Clássico', price: 11000),
           ]),
       partnerVenueCapacityProvider.overrideWith((ref, id) async => 140),
+      // Reservar mesa (17–20): os extras e o que vem incluído na Tasca.
+      partnerExtrasForProvider.overrideWith((ref, id) async => const [
+            ServiceExtra(id: 'x1', partnerId: 'pt', name: 'Pão e azeitonas', price: 2.5, section: 'starters'),
+            ServiceExtra(id: 'x2', partnerId: 'pt', name: 'Tábua de queijos', price: 9, section: 'starters', position: 1),
+            ServiceExtra(id: 'x5', partnerId: 'pt', name: 'Água das Pedras', price: 1.8, section: 'drinks', position: 2),
+            ServiceExtra(id: 'x4', partnerId: 'pt', name: 'Vinho da casa, copo', price: 3, section: 'drinks', position: 3),
+            ServiceExtra(id: 'x3', partnerId: 'pt', name: 'Jarro de sangria', price: 14, section: 'drinks', position: 4),
+            ServiceExtra(id: 'x6', partnerId: 'pt', name: 'Arroz doce', price: 4, section: 'desserts', position: 5),
+          ]),
+      partnerExtraStructureProvider.overrideWith((ref, id) async => (const <ExtraGroup>[], const <ExtraPlacement>[])),
+      partnerPackageLinksForProvider.overrideWith((ref, id) async => const [
+            PackageLink(id: 'l1', packageId: 'tm1', relation: 'includes', extraId: 'x5'),
+            PackageLink(id: 'l2', packageId: 'tm2', relation: 'includes', extraId: 'x5'),
+          ]),
       partnerPortfolioForProvider.overrideWith((ref, id) async => const []),
       partnerRelationshipStatusProvider.overrideWith((ref, id) async => PartnerRelationshipStatus.none),
       publicReviewsForPartnerProvider.overrideWith((ref, id) async => _reviews),
@@ -816,6 +832,48 @@ void main() {
           PartnerDetailScreen.show(ctx, _partners.first);
         },
       ));
+
+  // Reservar mesa (17, 17e e 20).
+  TableChooseArgs tableArgs() {
+    const menus = [
+      ServicePackage(id: 'tm1', partnerId: 'pt', name: 'Menu Tasca', price: 18, priceUnit: 'person', includes: ['Prato do dia', 'uma bebida', 'café']),
+      ServicePackage(id: 'tm2', partnerId: 'pt', name: 'Menu Petiscos', price: 22, priceUnit: 'person', includes: ['5 petiscos para partilhar e bebida'], position: 1),
+      ServicePackage(id: 'tm3', partnerId: 'pt', name: 'Menu Criança', price: 9, priceUnit: 'person', includes: ['Prato pequeno e sumo'], position: 2),
+    ];
+    final d = TableDraft(
+      partnerId: 'pt',
+      partnerName: 'Tasca do Bairro',
+      date: DateTime(2027, 1, 9),
+      time: '20:30',
+      people: 6,
+      eachPays: false,
+    )
+      ..setMenu('tm1', 4)
+      ..setMenu('tm2', 1)
+      ..setMenu('tm3', 1)
+      ..setMenuExtra('tm1', 'x4', 2)
+      ..setSplit('x1', 1);
+    return TableChooseArgs(draft: d, menus: menus);
+  }
+  testWidgets('60_mesa_menu', (t) => _shoot(t, '60_mesa_menu', couple, '/mesa/escolher', extra: tableArgs(), after: _tapText('Bebidas')));
+  testWidgets('60b_mesa_dividir', (t) => _shoot(t, '60b_mesa_dividir', couple, '/mesa/escolher', extra: tableArgs(),
+      after: (t) async {
+        for (final x in ['Próximo menu', 'Próximo menu', 'Para dividir']) {
+          await _tapText(x)(t);
+          for (var i = 0; i < 6; i++) {
+            await t.pump(const Duration(milliseconds: 120));
+          }
+        }
+      }));
+  testWidgets('60c_mesa_resumo', (t) => _shoot(t, '60c_mesa_resumo', couple, '/mesa/escolher', extra: tableArgs(),
+      after: (t) async {
+        for (final x in ['Próximo menu', 'Próximo menu', 'Para dividir', 'Ver e pagar']) {
+          await _tapText(x)(t);
+          for (var i = 0; i < 6; i++) {
+            await t.pump(const Duration(milliseconds: 120));
+          }
+        }
+      }));
 
   // Parceiro
   for (final (name, path) in const [
