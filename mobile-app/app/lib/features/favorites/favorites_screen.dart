@@ -15,6 +15,7 @@ import '../../shared/text_case.dart';
 import '../../shared/widgets/dense_card.dart' show PriceBox;
 import '../../shared/widgets/estrela.dart';
 import '../../shared/widgets/line_tabs.dart';
+import '../../shared/widgets/map_pill_button.dart';
 import '../../shared/widgets/opening_hours.dart';
 import '../../shared/widgets/page_kit.dart';
 import '../../shared/widgets/pay_alert_card.dart' show SoftPill, SoftTone;
@@ -95,11 +96,20 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
           ],
         ],
       ],
-      const SizedBox(height: 40),
+      const SizedBox(height: 110),
     ];
     return Scaffold(
       backgroundColor: AppTheme.background,
-      body: KitPage(pinnedBack: true, onBack: () => context.pop(), children: children),
+      body: Stack(children: [
+        KitPage(pinnedBack: true, onBack: () => context.pop(), children: children),
+        // «Ver mapa» a flutuar em baixo (mockups dos Favoritos).
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: MediaQuery.paddingOf(context).bottom + 24,
+          child: Center(child: MapPillButton(onTap: () => context.push(_tab == 1 ? '/mapa?de=parceiros' : '/mapa'))),
+        ),
+      ]),
     );
   }
 }

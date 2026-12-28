@@ -14,6 +14,7 @@ import 'package:copo_dagua_app/shared/widgets/partner_notification_bell.dart';
 import '../../../shared/widgets/snap_carousel.dart';
 import '../../../shared/widgets/dense_card.dart';
 import '../../../core/events/event_people.dart';
+import '../../../core/social/social.dart' show MiniPerson;
 import '../../../shared/widgets/attendees_line.dart';
 import '../../../shared/widgets/photo_card.dart' show CardsDivider, PhotoCard;
 import '../../partners/widgets/partner_cards.dart' show InfoTag, FacesStack;
@@ -431,9 +432,9 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
           anchor: 'explorar.para_ti',
           label: 'Cartão (C)',
           cardId: adC?.id,
-          emptyHeight: 150,
-          emptyWidth: 150,
-          child: adC == null ? null : SponsoredSquareCard(card: adC),
+          emptyHeight: 220,
+          emptyWidth: 220,
+          child: adC == null ? null : SponsoredSquareCard(card: adC, size: 220),
         ),
       );
     }
@@ -2030,7 +2031,7 @@ class _ExploreCard extends StatelessWidget {
             if (item.meta.isNotEmpty) Text(item.meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
             const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1, thickness: 1, color: Color(0xFFD9D9D9))),
             Row(children: [
-              const FacesStack(people: []),
+              _ExploreFaces(item: item),
               const SizedBox(width: 8),
               Expanded(child: Text(item.footer, maxLines: 1, overflow: TextOverflow.ellipsis, style: meta)),
               const SizedBox(width: 8),
@@ -2384,5 +2385,20 @@ class _ExploreFiltersSheetState extends State<_ExploreFiltersSheet> {
         ),
       ]),
     );
+  }
+}
+
+
+/// As 3 fotos do rodapé do cartão do Explorar: quem confirmou (amigos
+/// primeiro) nos eventos da À Nossa!; nos outros, os círculos cinzentos.
+class _ExploreFaces extends ConsumerWidget {
+  final _ExploreItem item;
+  const _ExploreFaces({required this.item});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (item.interestExternal) return const FacesStack(people: []);
+    final people = ref.watch(eventAttendeesProvider(item.interestId)).value ?? const <EventPerson>[];
+    return FacesStack(people: [for (final p in people.take(3)) MiniPerson(p.profileId, p.name, p.avatarUrl)]);
   }
 }
