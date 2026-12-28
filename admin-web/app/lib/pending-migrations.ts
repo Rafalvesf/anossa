@@ -862,11 +862,34 @@ export const MIGRATIONS: PendingMigration[] = [
     check: { kind: "marker", id: "267" },
   },
   {
+    file: "268_pagar_60_dias_antes_libertar_2_depois.sql",
+    date: "2026-12-27",
+    title: "Restaurantes pagam a partir de 60 dias antes; parceiro recebe 2 dias depois",
+    what: "A Stripe só guarda o dinheiro 90 dias. O restante e o pagamento único passam para o parceiro 2 dias depois do evento (antes 3). Nos restaurantes, o pagamento só abre 60 dias antes do jantar e, nesse dia, quem paga recebe «Já podes pagar» (só nas reservas feitas antes). Corre junto com a versão nova da app e da função create-payment-intent.",
+    after: "267",
+    check: { kind: "marker", id: "268" },
+  },
+  {
+    file: "269_menus_extras_seccoes_grupos_custo.sql",
+    date: "2026-12-27",
+    title: "Menus de grupo, secções e partes, o que inclui, IVA e custo",
+    what: "Apagar um menu ou extra arquiva-o (as reservas ficam como estão). O grupo define-se nos Lugares (9 pessoas por omissão) e cada menu pode ser de grupo, só para grupos e ter preço de grupo. Secções criadas e partes (o «Outros» passa a secção criada), um extra em várias secções, o que inclui e não inclui a partir dos extras (1 por pessoa ou à discrição), o IVA por menu e extra, e os ingredientes, o custo e a margem que só o restaurante vê. O que vem incluído no menu deixa de se pagar. Os apagados já não contam: até 10 menus vivos, o perfil completo conta só os vivos e não se reserva um menu ou extra apagado.",
+    after: "268",
+    check: { kind: "marker", id: "269" },
+  },
+  {
     file: "270_tarefa_faturacao.sql",
     date: "2026-12-27",
     title: "Tarefa IMPORTANTE: faturação",
     what: "Junta ao «Pendentes» a tarefa da faturação: a conta e os segredos do InvoiceXpress (a ligação já existe), os dados da empresa e o que confirmar com o contabilista. Não muda mais nada.",
     check: { kind: "marker", id: "270" },
+  },
+  {
+    file: "271_nif_na_fatura_comprovativo.sql",
+    date: "2026-12-27",
+    title: "NIF na fatura e comprovativo",
+    what: "Cada pagamento guarda o NIF escolhido ao pagar (ou «Sem NIF») e a taxa de serviço paga. Quem pagou vê o comprovativo; o restaurante vê quem pagou na app, quanto (sem a taxa) e o NIF, para passar a fatura. A fatura da taxa de serviço passa a usar o NIF escolhido. Corre antes da versão nova da app e das funções create-payment-intent e issue-commission-invoices.",
+    check: { kind: "marker", id: "271" },
   },
 ];
 
