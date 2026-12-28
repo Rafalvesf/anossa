@@ -25,6 +25,9 @@ import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/v2_kit.dart';
 import '../../../shared/widgets/dash_locked_top.dart';
 import 'guest_table_screen.dart';
+import '../../../core/events/event_people.dart' show eventGoingCountProvider;
+import '../../../shared/widgets/line_tabs.dart';
+import '../../../shared/widgets/section_frame.dart' show FlatFrames;
 import '../widgets/guest_home_sections.dart';
 import '../widgets/guest_dashboard.dart';
 import '../../../core/guest_home/event_tables.dart';
@@ -198,6 +201,11 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
   // Topo reduzido como nos parceiros (pedido 2026-11-22): o scroll e as
   // secções para os atalhos.
   final _scroll = ScrollController();
+
+  /// Abas do painel (mockups «Convidado, painel», 2026-12-27): Resumo, Quem
+  /// vai e Programa.
+  int _tab = 0;
+  final _tabsKey = GlobalKey();
   final _todoKey = GlobalKey();
   final _tableKey = GlobalKey();
   final _programKey = GlobalKey();
@@ -329,6 +337,14 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
     final hosts = GuestOrganizersCard(organizers: event.organizers);
     final placeBlock = hasPlace ? KeyedSubtree(key: _placeKey, child: GuestPlaceCard(event: event)) : null;
 
+    final goingCount = ref.watch(eventGoingCountProvider(id)).value;
+    final tabs = [
+      const LineTab('Resumo'),
+      LineTab('Quem vai', count: goingCount ?? 0),
+      if (program.isNotEmpty) LineTab('Programa', count: program.length),
+    ];
+    final tab = _tab.clamp(0, tabs.length - 1);
+    final withTabs = !declined && !isPast;
     final body = <Widget>[];
     if (declined) {
       // Disse que não vai: o resumo «Faltam…» com «Não vais · Mudar»,
@@ -382,6 +398,19 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
           TicketPassCard(ticket: pass.ticket!, eventName: event.displayNames),
         ]);
       }
+      // Abas (mockups 2026-12-27): Resumo, Quem vai e Programa.
+      body.addAll([
+        const SizedBox(height: 20),
+        KeyedSubtree(key: _tabsKey, child: LineTabs(accent: true, margin: 0, tabs: tabs, selected: tab, onSelect: (i) => setState(() => _tab = i))),
+      ]);
+      if (tab == 1) {
+        body.add(GuestGoingTab(eventId: id));
+      } else if (tab == 2) {
+        body.addAll([
+          KeyedSubtree(key: _programKey, child: const SizedBox(height: 12)),
+          DashProgram(program: program, live: isToday, onAll: () => context.push('/guest-wedding-details', extra: event)),
+        ]);
+      } else {
       // «Para fazer» sempre (regra 2026-11-21): as tarefas, «Está tudo
       // tratado» ou «Aparecem aqui as tuas tarefas».
       if (going && hasTodo) {
@@ -408,18 +437,13 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
           KeyedSubtree(key: _tableKey, child: DashTable(table: table, mates: mates, onTap: openTable)),
         ]);
       }
-      if (program.isNotEmpty) {
-        body.addAll([
-          KeyedSubtree(key: _programKey, child: KitCaps(isToday ? 'Programa de hoje' : 'Programa')),
-          DashProgram(program: program, live: isToday, onAll: () => context.push('/guest-wedding-details', extra: event)),
-        ]);
-      }
       if (dress.isNotEmpty || event.themeColors.isNotEmpty) {
         body.addAll([KeyedSubtree(key: _dressKey, child: const KitCaps('Dress code')), DashDressCode(text: dress, colors: event.themeColors)]);
       }
       if (more.isNotEmpty) body.addAll([const KitCaps('Mais'), KitGroup(more)]);
       body.add(hosts);
       if (placeBlock != null) body.add(placeBlock);
+      }
     }
 
     // Sem linha logo a seguir à caixa branca de destaque (2026-11-21).
@@ -452,7 +476,8 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
           offset: Offset(0, overlap ? -48 : 0),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenMargin),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+            // Títulos 16 sem linhas, como no painel do organizador (FlatFrames).
+            child: FlatFrames(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body)),
           ),
         ),
       ],
@@ -488,6 +513,11 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
             button: declined ? 'Mudar' : (going ? 'Alterar' : null),
             onButton: declined || going ? editAnswer : null,
           ),
+          // As abas presas por baixo (mockup «Convidado, topo preso»).
+          tabs: withTabs ? tabs : const [],
+          tabsKey: withTabs ? _tabsKey : null,
+          selected: tab,
+          onSelect: withTabs ? (i) => setState(() => _tab = i) : null,
           actions: [
             if (groupOn) DashLockedAction(Hi.chatBubbleOvalLeft, 'Grupo do evento', openGroup, count: unread),
             if (hasPlace && !declined && !isPast) DashLockedAction(Hi.mapPin, 'Como chegar', goToPlace),
