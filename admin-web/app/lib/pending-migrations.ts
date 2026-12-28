@@ -911,7 +911,7 @@ export const MIGRATIONS: PendingMigration[] = [
     file: "274_reservar_mesa_restaurante.sql",
     date: "2026-12-28",
     title: "Reservar mesa no restaurante (dia, hora, menus por quantidade, «Para dividir»)",
-    what: "Vários jantares no mesmo dia no restaurante; hora da reserva e os Lugares (lugares, pessoas por hora, tempo de mesa): com lugar e abaixo dos grupos fica logo confirmada, senão o restaurante aceita. Menus por quantidade sem nomes, extras com quantidade e «Para dividir». Em cima da hora (menos de 2 dias): paga-se já, a mesa fica guardada 15 min; os outros pagam até 2 h antes. Corre depois da 273.",
+    what: "Vários jantares no mesmo dia no restaurante; hora da reserva e os Lugares (lugares, pessoas por hora, tempo de mesa): com lugar e abaixo dos grupos fica logo confirmada, senão o restaurante aceita. Menus por quantidade sem nomes, extras com quantidade e «Para dividir». Em cima da hora (menos de 2 dias): paga-se já, a mesa fica guardada 15 min; os outros até 2 h antes; reserva-se até 30 min antes. Corre depois da 273.",
     after: "273",
     check: { kind: "marker", id: "274" },
   },
