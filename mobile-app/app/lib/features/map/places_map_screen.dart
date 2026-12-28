@@ -18,7 +18,7 @@ import '../../shared/widgets/partner_badges.dart';
 import '../../shared/widgets/press_scale.dart';
 import '../../shared/widgets/search_pill.dart';
 import '../../shared/widgets/snappy_tap.dart';
-import '../events/screens/external_event_screen.dart' show ExternalEventPhoto, externalEventPrice;
+import '../events/screens/external_event_screen.dart' show ExternalEventPhoto, ExternalEventScreen, externalEventPrice;
 import '../events/widgets/interest_row.dart' show InterestedTag;
 import '../partners/screens/partner_detail_screen.dart';
 import '../partners/widgets/partner_cards.dart' show FavoriteHeart, PartnerPhoto, partnerPrice;
@@ -36,7 +36,10 @@ class _Pin {
   final String category;
   final Widget Function() photo;
   final Widget Function(BuildContext context) card;
-  const _Pin({required this.id, required this.at, required this.name, required this.line, required this.category, required this.photo, required this.card});
+
+  /// Abre a página por cima do mapa (puxar o cartão para cima ou o botão).
+  final void Function(BuildContext context) open;
+  const _Pin({required this.id, required this.at, required this.name, required this.line, required this.category, required this.photo, required this.card, required this.open});
 }
 
 /// Mapa do Explorar e dos Parceiros (mockups «Parceiros, mapa» e «Explorar,
@@ -83,6 +86,7 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
               category: p.primaryCategoryLabel,
               photo: () => PartnerPhoto(p, iconSize: 12),
               card: (_) => _PartnerCard(p),
+              open: (c) => openOverMap(c, PartnerDetailScreen(partner: p)),
             ),
       ];
     }
@@ -98,6 +102,7 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
             category: e.categoryLabel,
             photo: () => ExternalEventPhoto(e, iconSize: 14),
             card: (_) => _EventCard(e),
+            open: (c) => openOverMap(c, ExternalEventScreen(id: e.id)),
           ),
     ];
   }
@@ -215,7 +220,12 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
                   curve: Curves.easeOutCubic,
                   child: sel == null
                       ? SizedBox(height: bottom + 8)
-                      : Container(
+                      : GestureDetector(
+                          // Puxar o cartão para cima abre a página por cima do mapa.
+                          onVerticalDragEnd: (d) {
+                            if ((d.primaryVelocity ?? 0) < -250) sel.open(context);
+                          },
+                          child: Container(
                           width: double.infinity,
                           padding: EdgeInsets.fromLTRB(AppTheme.screenMargin, 10, AppTheme.screenMargin, bottom + 16),
                           decoration: const BoxDecoration(
@@ -228,6 +238,7 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
                             const SizedBox(height: 14),
                             sel.card(context),
                           ]),
+                        ),
                         ),
                 ),
               ]),
@@ -336,7 +347,7 @@ class _PartnerCard extends ConsumerWidget {
     final now = hours?.nowLabel();
     final open = hours?.isOpenNow() ?? false;
     final restaurant = p.primaryCategorySlug == 'restaurants';
-    void openIt() => PartnerDetailScreen.show(context, p);
+    void openIt() => openOverMap(context, PartnerDetailScreen(partner: p));
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SnappyTap(
         onTap: openIt,
@@ -377,7 +388,7 @@ class _EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = event;
-    void openIt() => context.push('/evento-real/${e.id}');
+    void openIt() => openOverMap(context, ExternalEventScreen(id: e.id));
     final d = e.startsOn;
     const wd = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     const mo = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -405,5 +416,150 @@ class _EventCard extends StatelessWidget {
         onTap: openIt,
       ),
     ]);
+  }
+}
+
+/// Abre a página por cima do mapa (mockups «Parceiros, mapa: o perfil
+/// aberto» e «a animação dos 4 s», 2026-12-27): sobe até por baixo do topo
+/// do mapa, com cantos 35 e a barrinha; uma barra verde 3 conta 4 s e então
+/// a página sobe até cima (cantos 35 → 0) e a barrinha dá lugar à seta ⌄,
+/// que a faz voltar a descer. Puxar para baixo fecha e volta ao mapa.
+Future<void> openOverMap(BuildContext context, Widget page) => Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        barrierColor: Colors.transparent,
+        transitionDuration: const Duration(milliseconds: 320),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (_, _, _) => _OverMap(page: page),
+        transitionsBuilder: (_, a, _, child) => SlideTransition(
+          position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+      ),
+    );
+
+class _OverMap extends StatefulWidget {
+  final Widget page;
+  const _OverMap({required this.page});
+
+  @override
+  State<_OverMap> createState() => _OverMapState();
+}
+
+class _OverMapState extends State<_OverMap> with TickerProviderStateMixin {
+  /// A barra verde dos 4 s.
+  late final _timer = AnimationController(vsync: this, duration: const Duration(seconds: 4));
+
+  /// 0 = por cima do mapa (cantos 35), 1 = a página toda.
+  late final _up = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
+  double _drag = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer.forward().whenComplete(() {
+      if (!mounted) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _up.value = 1;
+      } else {
+        _up.animateTo(1, curve: Curves.easeInOutCubic);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.dispose();
+    _up.dispose();
+    super.dispose();
+  }
+
+  void _down() {
+    _timer.stop();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _up.value = 0;
+    } else {
+      _up.animateTo(0, curve: Curves.easeInOutCubic);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    // Por baixo da seta, da pesquisa e das categorias do mapa.
+    final startTop = mq.padding.top + 140;
+    return AnimatedBuilder(
+      animation: Listenable.merge([_timer, _up]),
+      builder: (context, _) {
+        final t = _up.value;
+        final top = startTop * (1 - t) + _drag;
+        final radius = 35 * (1 - t);
+        return Stack(children: [
+          // Tocar no mapa que se vê por cima fecha.
+          Positioned(left: 0, right: 0, top: 0, height: top, child: GestureDetector(onTap: () => Navigator.of(context).pop())),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: top,
+            bottom: 0,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+                boxShadow: AppTheme.navBarShadow,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(children: [
+                // Por cima do mapa a página começa abaixo das horas só quando sobe toda.
+                MediaQuery(
+                  data: mq.copyWith(padding: mq.padding.copyWith(top: mq.padding.top * t)),
+                  child: widget.page,
+                ),
+                // A barrinha (puxar para baixo fecha) ou, já em cima, a seta ⌄.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onVerticalDragUpdate: (d) => setState(() => _drag = (_drag + d.delta.dy).clamp(0, mq.size.height)),
+                    onVerticalDragEnd: (d) {
+                      if (_drag > 120 || (d.primaryVelocity ?? 0) > 700) {
+                        Navigator.of(context).pop();
+                      } else {
+                        setState(() => _drag = 0);
+                      }
+                    },
+                    child: SizedBox(
+                      height: 28 + mq.padding.top * t,
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: t < 0.5
+                            ? Padding(
+                                padding: const EdgeInsets.only(bottom: 13),
+                                child: Container(width: 40, height: 5, decoration: BoxDecoration(color: const Color(0xFFCFCFCF), borderRadius: BorderRadius.circular(3))),
+                              )
+                            : SnappyTap(
+                                onTap: _down,
+                                semanticLabel: 'Voltar ao mapa',
+                                child: const Icon(Hi.chevronDown, size: 24, color: AppTheme.ink),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+                // A barra verde 3 que conta os 4 s.
+                if (t == 0 && _timer.isAnimating)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: Container(height: 3, width: mq.size.width * _timer.value, color: AppTheme.action),
+                  ),
+              ]),
+            ),
+          ),
+        ]);
+      },
+    );
   }
 }
