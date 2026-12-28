@@ -17,6 +17,7 @@ import 'package:copo_dagua_app/shared/widgets/scrolling_header.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:copo_dagua_app/core/partners/promotions.dart';
 import '../../../shared/widgets/permissions_step.dart' show ensurePermission, AppPermission;
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/partners/partner_pro.dart' show proPartnerIdsProvider;
 import '../../gifts/screens/gift_list_screens.dart' show GiftShopView;
@@ -716,6 +717,8 @@ List<Partner> featured(List<Partner> all) {
   final auto = rated.length >= 3 ? rated : [...rated, ...rest.where((p) => (p.rating ?? 0) <= 0)];
   return [...manual, ...auto].take(6).toList();
 }
+
+enum _PartnerSort { relevance, priceAsc, rating }
 
 class _AdvancedFilters {
   final double? maxPrice;
