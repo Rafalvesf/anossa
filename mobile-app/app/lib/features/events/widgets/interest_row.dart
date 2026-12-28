@@ -116,7 +116,11 @@ class _InterestRowState extends ConsumerState<InterestRow> {
 class InterestedTag extends ConsumerStatefulWidget {
   final String eventId;
   final bool external;
-  const InterestedTag({super.key, required this.eventId, this.external = false});
+
+  /// Só o coração 24 com a área de toque 44 (cartões do Explorar, mockups
+  /// 2026-12-27).
+  final bool iconOnly;
+  const InterestedTag({super.key, required this.eventId, this.external = false, this.iconOnly = false});
 
   @override
   ConsumerState<InterestedTag> createState() => _InterestedTagState();
@@ -146,6 +150,20 @@ class _InterestedTagState extends ConsumerState<InterestedTag> {
   @override
   Widget build(BuildContext context) {
     final mine = _mine ?? (ref.watch(myInterestsProvider).value?.contains(widget.eventId) ?? false);
+    if (widget.iconOnly) {
+      return SnappyTap(
+        onTap: () => _toggle(mine),
+        semanticLabel: mine ? 'Interessado' : 'Tenho interesse',
+        child: Transform.translate(
+          offset: const Offset(10, 0),
+          child: SizedBox(
+            width: 44,
+            height: 32,
+            child: Center(child: Icon(mine ? Hi.heart : Hi.heartOutline, size: 24, color: mine ? _red : AppTheme.ink)),
+          ),
+        ),
+      );
+    }
     return SnappyTap(
       onTap: () => _toggle(mine),
       semanticLabel: mine ? 'Interessado' : 'Tenho interesse',

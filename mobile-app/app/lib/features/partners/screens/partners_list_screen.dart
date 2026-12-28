@@ -1,3 +1,5 @@
+import '../../../shared/widgets/map_pill_button.dart';
+import '../../../shared/widgets/my_avatar.dart';
 import '../../../shared/widgets/pay_alert_card.dart' show SoftPill, SoftTone;
 import '../../../shared/widgets/see_more.dart';
 import '../../../shared/widgets/sponsored_ads.dart';
@@ -16,6 +18,7 @@ import 'package:copo_dagua_app/shared/widgets/scrolling_header.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:copo_dagua_app/core/partners/promotions.dart';
 import '../../../shared/widgets/permissions_step.dart' show ensurePermission, AppPermission;
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/partners/partner_pro.dart' show proPartnerIdsProvider;
 import '../../gifts/screens/gift_list_screens.dart' show GiftShopView;
@@ -35,12 +38,11 @@ import '../../../shared/widgets/snappy_tap.dart';
 import '../../../shared/widgets/line_tabs.dart' show BigTitle, LineTab, LineTabs;
 import '../../../shared/widgets/v2_kit.dart';
 import 'partner_detail_screen.dart';
-import '../widgets/partner_cards.dart' show FavoriteHeart, PartnerBigCard, PartnerCarousel, PartnerListRow;
+import '../widgets/partner_cards.dart' show PartnerBigCard, PartnerCarousel;
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/money.dart';
 import '../../../core/partner_profile/partner_location.dart';
 import '../../../shared/widgets/island_sheet.dart';
-import '../../../shared/widgets/photo_card.dart' show CardsDivider;
 import '../../../shared/widgets/address_picker.dart' show showAddressPicker;
 import 'package:copo_dagua_app/shared/widgets/skeleton.dart';
 import 'package:copo_dagua_app/shared/widgets/press_scale.dart';
@@ -127,14 +129,7 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
     }
   }
 
-  void _showFavoritesSheet() {
-    showIslandSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const _FavoritesSheet(),
-    );
-  }
+
 
   Future<void> _showFilters() async {
     final result = await showIslandSheet<_AdvancedFilters>(
@@ -271,6 +266,8 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                         spacing: 8,
                         runSpacing: 0,
                         children: [
+                      // A minha foto 36 antes da zona (mockups 2026-12-27).
+                      const MyAvatar36(),
                       SnappyTap(
                     onTap: () => _showLocationPicker(locationOptions),
                     semanticLabel: 'Escolher a zona',
@@ -289,6 +286,8 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink),
                           ),
                         ),
+                        const SizedBox(width: 4),
+                        const Icon(Hi.chevronRight, size: 14, color: AppTheme.ink),
                       ]),
                     ),
                   ),
@@ -299,7 +298,7 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                           child: const SoftPill('Sem parceiros, a ver todo o país', SoftTone.pending),
                         ),
                       ]))),
-                      V2RoundButton(icon: Hi.heart, tooltip: 'Favoritos', onTap: _showFavoritesSheet),
+                      V2RoundButton(icon: Hi.heart, tooltip: 'Favoritos', onTap: () => context.push('/favoritos?aba=parceiros')),
                     ]),
                   ),
                 // Empresas (contratar, reservar) vs Lojas (presentes e
@@ -331,7 +330,7 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                       // A mesma pesquisa do Explorar (pedido 2026-12-19):
                       // cinzenta, sem linha, cantos 6, 48.
                       Expanded(
-                        child: SearchPill(controller: _search, hint: 'Espaços, fotografia, flores…'),
+                        child: SearchPill(controller: _search, hint: 'Procurar parceiros'),
                       ),
                       const SizedBox(width: 10),
                       SnappyTap(
@@ -638,7 +637,8 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                                   width: null,
                                   onTap: () => _openDetails(context, partner),
                                 ),
-                                if (!last) const CardsDivider() else const SizedBox(height: 10),
+                                // Sem linha entre cartões (mockup 2026-12-27): 24 até ao seguinte.
+                                if (!last) const SizedBox(height: 16) else const SizedBox(height: 10),
                               ]),
                             );
                           },
@@ -661,7 +661,12 @@ class _PartnersListScreenState extends ConsumerState<PartnersListScreen> {
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
                   // Empresas / Lojas só no topo da página (2026-11-11).
-                  child: const FloatingBottomNav(current: AppTab.partners),
+                  // «Ver mapa» a flutuar por cima da navbar (mockup 2026-12-27).
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    MapPillButton(onTap: () => context.push('/mapa?de=parceiros')),
+                    const SizedBox(height: 12),
+                    const FloatingBottomNav(current: AppTab.partners),
+                  ]),
                 ),
               ),
             ),
@@ -718,95 +723,6 @@ List<Partner> featured(List<Partner> all) {
   final auto = rated.length >= 3 ? rated : [...rated, ...rest.where((p) => (p.rating ?? 0) <= 0)];
   return [...manual, ...auto].take(6).toList();
 }
-
-/// Sheet de favoritos — pedido explícito do utilizador: "mesmo estilo
-/// de janela que a página de notificações" (`_NotificationsSheet` em
-/// `home_feed_screen.dart`). Mesma arquitetura: `DraggableScrollableSheet`
-/// branco com cantos arredondados a subir do fundo, sobre `favorite_partners`
-/// real (não uma lista inventada).
-class _FavoritesSheet extends ConsumerWidget {
-  const _FavoritesSheet();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final favoriteIds = ref.watch(favoritePartnersControllerProvider.select((s) => s.partnerIds));
-    final partnersAsync = ref.watch(partnersProvider(null));
-
-    return DraggableScrollableSheet(
-      initialChildSize: 0.75,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-          ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                const SizedBox(height: 10),
-                const SizedBox.shrink(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Row(
-                    children: [
-                      Text('Favoritos', style: Theme.of(context).textTheme.titleLarge),
-                      const Spacer(),
-                      Icon(Hi.heart, size: 18, color: AppTheme.accentOliveDark),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Expanded(
-                  child: partnersAsync.when(
-                    loading: () => const SingleChildScrollView(
-                          physics: NeverScrollableScrollPhysics(),
-                          child: SkeletonPhotoCardList(count: 2),
-                        ),
-                    error: (err, st) => AsyncErrorView(message: 'Não foi possível carregar os favoritos.', onRetry: () => ref.invalidate(partnersProvider(null))),
-                    data: (allPartners) {
-                      final favorites = allPartners.where((p) => favoriteIds.contains(p.id)).toList();
-                      if (favorites.isEmpty) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              'Toca no coração de um parceiro para o guardar aqui.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: AppTheme.inkMuted),
-                            ),
-                          ),
-                        );
-                      }
-                      return ListView(
-                        controller: scrollController,
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                        children: [
-                          for (final (i, partner) in favorites.indexed)
-                            PartnerListRow(
-                              partner: partner,
-                              first: i == 0,
-                              trailing: FavoriteHeart(partner),
-                              onTap: () async {
-                                await PartnerDetailScreen.show(context, partner);
-                              },
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 
 enum _PartnerSort { relevance, priceAsc, rating }
 
