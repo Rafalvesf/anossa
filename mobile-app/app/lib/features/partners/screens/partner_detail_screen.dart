@@ -1,5 +1,5 @@
 import 'package:copo_dagua_app/shared/widgets/top_fade.dart';
-import '../../../shared/widgets/opening_hours.dart' show OpeningHoursSection, OpeningHoursInline;
+import '../../../shared/widgets/opening_hours.dart' show OpeningHoursSection, OpeningHoursInline, partnerOpeningHoursProvider;
 import 'dart:math' as math;
 import 'package:copo_dagua_app/shared/hero_icons.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -841,7 +841,8 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
               builder: (context, _) {
                 final tabsBox = _tabsKey.currentContext?.findRenderObject() as RenderBox?;
                 final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
-                final pin = topPad + 68;
+                // Por baixo do topo preso e da caixa (56 + 12).
+                final pin = topPad + 68 + 68;
                 if (tabsBox == null || stackBox == null || !tabsBox.attached) return const SizedBox.shrink();
                 final y = tabsBox.localToGlobal(Offset.zero, ancestor: stackBox).dy;
                 if (y > pin) return const SizedBox.shrink();
@@ -1527,7 +1528,8 @@ class _PartnerHero extends StatelessWidget {
                         ),
                         // Reduzida: a foto fica por trás, escurecida, com o
                         // texto a branco (pedido 2026-11-23).
-                        if (white > 0) Positioned.fill(child: ColoredBox(color: const Color(0xFF171713).withValues(alpha: 0.6 * white))),
+                        // Presa (regra 2026-12-26/27): o topo fica branco, sem foto por trás.
+                        if (white > 0) Positioned.fill(child: ColoredBox(color: Colors.white.withValues(alpha: white))),
                       ]),
                     ),
                   ),
@@ -1551,7 +1553,7 @@ class _PartnerHero extends StatelessWidget {
                     )
                   else
                     _GlassButton(
-                      icon: const Icon(Hi.arrowLeft, size: 24, color: Colors.white, shadows: kPhotoIconShadows),
+                      icon: Icon(Hi.arrowLeft, size: 24, color: Color.lerp(Colors.white, AppTheme.ink, white), shadows: white > 0.5 ? null : kPhotoIconShadows),
                       label: 'Voltar',
                       onTap: onBack,
                     ),
@@ -1563,9 +1565,12 @@ class _PartnerHero extends StatelessWidget {
                         child: Transform.translate(
                           offset: Offset(0, (1 - mini) * 6),
                           child: Row(children: [
+                            // O logótipo quadrado 52 com cantos 6 (topo preso, 2026-12-27).
                             Container(
-                              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
-                              child: V2Avatar(partner.name, size: 32, imageUrl: partner.imageUrl),
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+                              child: ClipRRect(borderRadius: BorderRadius.circular(6), child: PartnerPhoto(partner, iconSize: 16)),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -1575,20 +1580,15 @@ class _PartnerHero extends StatelessWidget {
                                     child: Text(capFirst(partner.name),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
                                   ),
                                   const SizedBox(width: 4),
-                                  // Sobre a foto escura, o visto vai numa pílula branca (§6).
-                                  Container(
-                                    padding: const EdgeInsets.fromLTRB(1, 1, 3, 1),
-                                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                                    child: VerifiedBadge(partner),
-                                  ),
+                                  VerifiedBadge(partner),
                                 ]),
                                 Text(metaLine,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13, color: Color(0xE6FFFFFF))),
+                                    style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
                               ]),
                             ),
                           ]),
@@ -1619,13 +1619,13 @@ class _PartnerHero extends StatelessWidget {
                     // 2026-11-23): partilhar e favorito.
                     const SizedBox(width: 10),
                     _GlassButton(
-                      icon: const Icon(Hi.share, size: 24, color: Colors.white, shadows: kPhotoIconShadows),
+                      icon: Icon(Hi.share, size: 24, color: Color.lerp(Colors.white, AppTheme.ink, white), shadows: white > 0.5 ? null : kPhotoIconShadows),
                       label: 'Partilhar',
                       onTap: onShare,
                     ),
                     const SizedBox(width: 10),
                     _GlassButton(
-                      icon: Icon(favorited ? Hi.heart : Hi.heartOutline, size: 24, color: Colors.white, shadows: kPhotoIconShadows),
+                      icon: Icon(favorited ? Hi.heart : Hi.heartOutline, size: 24, color: Color.lerp(Colors.white, AppTheme.ink, white), shadows: white > 0.5 ? null : kPhotoIconShadows),
                       label: favorited ? 'Remover dos favoritos' : 'Guardar nos favoritos',
                       onTap: onFavorite,
                     ),
@@ -1634,6 +1634,22 @@ class _PartnerHero extends StatelessWidget {
               ),
             ]),
           ),
+            // Presa (regra 2026-12-27): por baixo, a caixa montada a partir da
+            // cabeça (nota, horário, avaliações e «Seguir»), sem sombra.
+            if (white > 0)
+              IgnorePointer(
+                ignoring: white < 1,
+                child: Opacity(
+                  opacity: white,
+                  child: ColoredBox(
+                    color: Colors.white,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 0, AppTheme.screenMargin, 12),
+                      child: _LockedBox(partner: partner),
+                    ),
+                  ),
+                ),
+              ),
             // Presa: o esbatido por cima do que passa por baixo (2026-12-27).
             if (collapsed) const TopFade(),
           ]);
@@ -2145,4 +2161,76 @@ class _PhotoStrip extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+/// A caixa do topo preso do perfil (mockups 16d e 16e, 2026-12-27): branca,
+/// cantos 6, linha fina, sem sombra, 56 — a nota num quadrado verde 40, o
+/// horário 16, «N avaliações, zona» 13 e «Seguir» com contorno 32.
+class _LockedBox extends ConsumerStatefulWidget {
+  final Partner partner;
+  const _LockedBox({required this.partner});
+
+  @override
+  ConsumerState<_LockedBox> createState() => _LockedBoxState();
+}
+
+class _LockedBoxState extends ConsumerState<_LockedBox> {
+  bool? _following;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.partner;
+    final hours = ref.watch(partnerOpeningHoursProvider(p.id)).value;
+    final info = ref.watch(partnerFollowInfoProvider(p.id)).value;
+    final following = _following ?? info?.iFollow ?? false;
+    final area = p.location.split(', ').first;
+    final line = [if (p.reviewCount > 0) '${p.reviewCount} ${p.reviewCount == 1 ? 'avaliação' : 'avaliações'}', if (area.isNotEmpty) area].join(', ');
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppTheme.line)),
+      child: Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: AppTheme.action, borderRadius: BorderRadius.circular(6)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Hi.star, size: 12, color: Colors.white),
+            Text(p.rating == null ? '—' : p.rating!.toStringAsFixed(1).replaceAll('.', ','),
+                style: const TextStyle(fontSize: 12, height: 1.1, fontWeight: FontWeight.w700, color: Colors.white)),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(hours?.nowLabel() ?? capFirst(p.primaryCategoryLabel),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+            if (line.isNotEmpty)
+              Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        SnappyTap(
+          onTap: () async {
+            final next = !following;
+            setState(() => _following = next);
+            try {
+              await followPartner(p.id, next);
+              ref.invalidate(partnerFollowInfoProvider(p.id));
+            } catch (_) {
+              if (mounted) setState(() => _following = !next);
+            }
+          },
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: AppTheme.ink, width: 1.5)),
+            child: Text(following ? 'A seguir' : 'Seguir', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+          ),
+        ),
+      ]),
+    );
+  }
 }
