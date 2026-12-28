@@ -23,8 +23,8 @@
 --     para o jantar, quem reserva paga logo — a mesa fica guardada 15 min
 --     e, sem pagamento, liberta-se; os outros pagam até 2 h antes; o prazo
 --     de escolher passa a ser o próprio dia; e, pago a menos de 48 h do
---     jantar, os 20 % para o restaurante valem logo. Reserva-se até 30 min
---     antes da hora.
+--     jantar, os 20 % para o restaurante valem logo; a menos de 24 h do
+--     jantar já não há reembolso. Reserva-se até 30 min antes da hora.
 -- Corre depois da 273.
 
 -- ---------- 1. tabelas e colunas ----------
@@ -720,7 +720,7 @@ declare
   last_paid timestamptz;
 begin
   if me is null then return null; end if;
-  select id, status, event_date into b from public.bookings where id = p_booking_id;
+  select id, status, event_date, event_time into b from public.bookings where id = p_booking_id;
   if b.id is null then return null; end if;
 
   select coalesce(jsonb_agg(l order by l->>'order'), '[]'::jsonb) into lines
@@ -765,6 +765,9 @@ begin
     'service_fee', fee,
     'paid_at', first_paid,
     'full_refund_until', public.table_full_refund_until(p_booking_id, last_paid),
+    -- A partir daqui (24 h antes do jantar) já não há reembolso.
+    'no_refund_from', case when b.event_date is null then null
+                           else public.table_event_start(b.event_date, b.event_time) - interval '24 hours' end,
     'can_cancel', b.status in ('confirmed', 'awaiting_deposit') and (b.event_date is null or b.event_date >= current_date)
   );
 end;
@@ -865,7 +868,7 @@ declare
   keep int;
 begin
   if me is null then raise exception 'forbidden' using errcode = '42501'; end if;
-  select id, status, event_date, couple_id into b from public.bookings where id = p_booking_id for update;
+  select id, status, event_date, event_time, couple_id into b from public.bookings where id = p_booking_id for update;
   if b.id is null then raise exception 'not_found' using errcode = 'P0002'; end if;
   if b.status not in ('confirmed', 'awaiting_deposit') then
     raise exception 'invalid_state' using errcode = 'P0001';
@@ -887,6 +890,11 @@ begin
   -- Pago há 48 h ou menos (e a mais de 48 h do jantar): tudo de volta;
   -- depois, 20 % ficam para o restaurante (e a taxa de serviço não volta).
   keep := case when oldest is null or now() <= public.table_full_refund_until(p_booking_id, oldest) then 0 else 20 end;
+  -- A menos de 24 h do jantar já não há reembolso (pedido do Rafael, 2026-12-28).
+  if b.event_date is not null and now() > public.table_event_start(b.event_date, b.event_time) - interval '24 hours' then
+    keep := 100;
+    ids := null;
+  end if;
 
   -- Os menus e extras que eu pago saem; o que outros pagam fica.
   delete from public.booking_guest_choices c
