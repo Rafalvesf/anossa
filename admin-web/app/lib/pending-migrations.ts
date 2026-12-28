@@ -907,6 +907,14 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "272",
     check: { kind: "marker", id: "273" },
   },
+  {
+    file: "274_reservar_mesa_restaurante.sql",
+    date: "2026-12-28",
+    title: "Reservar mesa no restaurante (dia, hora, menus por quantidade, «Para dividir»)",
+    what: "Vários jantares no mesmo dia no restaurante; hora da reserva e os Lugares (lugares, pessoas por hora, tempo de mesa): com lugar e abaixo dos grupos fica logo confirmada, senão o restaurante aceita. Menus por quantidade sem nomes, extras com quantidade e «Para dividir» só por quem o escolhe. Corre depois da 273.",
+    after: "273",
+    check: { kind: "marker", id: "274" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";
