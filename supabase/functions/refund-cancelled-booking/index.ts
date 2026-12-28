@@ -152,7 +152,9 @@ Deno.serve(async (req) => {
       // sempre connosco, cancele quem cancelar.
       const keepCents = Math.min(commissionCents, intent.amount);
       // 252: a parte do parceiro, em percentagem do valor da reserva.
-      const partnerKeepCents = keepPct > 0 && p.type === "deposit"
+      // 274: também na parte de um convidado que sai do jantar (os 20 % do
+      // restaurante); antes só valia para o sinal e a parte voltava toda.
+      const partnerKeepCents = keepPct > 0 && (p.type === "deposit" || share)
         ? Math.min(Math.round(Number(p.amount) * keepPct), Math.max(0, intent.amount - keepCents))
         : 0;
       if (partnerKeepCents > 0) {
