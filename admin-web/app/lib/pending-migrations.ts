@@ -915,6 +915,14 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "273",
     check: { kind: "marker", id: "274" },
   },
+  {
+    file: "275_mesa_em_cima_da_hora.sql",
+    date: "2026-12-28",
+    title: "Reservar mesa em cima da hora",
+    what: "A 274 correu antes destas mudanças. Volta a aplicar a 274 com: reserva até 30 min antes; com menos de 2 dias, quem reserva paga já e a mesa fica guardada 15 min (sem pagamento, liberta-se); os outros pagam até 2 h antes; pago a menos de 48 h do jantar, 20 % ficam para o restaurante; a menos de 24 h, sem reembolso. Corre depois da 274.",
+    after: "274",
+    check: { kind: "marker", id: "275" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";
