@@ -295,7 +295,7 @@ class _DayBox extends StatelessWidget {
                 decoration: ShapeDecoration(
                   color: Colors.white,
                   shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.button),
+                    borderRadius: BorderRadius.circular(6),
                     side: const BorderSide(color: AppTheme.ink, width: 1.5),
                   ),
                 ),

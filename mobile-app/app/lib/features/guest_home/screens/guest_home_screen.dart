@@ -304,9 +304,14 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
         for (final c in companions)
           if (c.allergies.isNotEmpty) 1,
       ].length;
-      whoSub = withNames.isEmpty
-          ? 'Podes juntar alguém'
-          : (allergies == 0 ? 'Sem alergias' : '$allergies ${allergies == 1 ? 'alergia' : 'alergias'}');
+      // «Organiza o Rafael» nos mockups dos painéis (2026-12-27); sem saber
+      // o género, «Organizado por Rafael».
+      final host = event.organizers.isEmpty ? null : event.organizers.first.name.split(' ').first;
+      whoSub = host != null
+          ? 'Organizado por $host'
+          : withNames.isEmpty
+              ? 'Podes juntar alguém'
+              : (allergies == 0 ? 'Sem alergias' : '$allergies ${allergies == 1 ? 'alergia' : 'alergias'}');
     }
 
     final (label, big, unit) = dashWhen(event);
@@ -388,6 +393,7 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
           whoSub: whoSub,
           whoNames: ['Tu', ...withNames],
           onChange: going ? editAnswer : null,
+          changeLabel: 'Alterar',
         ));
       }
       // «O teu convite» saiu (2026-11-21): o «Vou / Não vou» está só na

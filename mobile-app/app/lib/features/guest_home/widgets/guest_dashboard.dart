@@ -47,7 +47,7 @@ class DashButton36 extends StatelessWidget {
           decoration: ShapeDecoration(
             color: outlined ? Colors.white : AppTheme.action,
             shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(AppRadius.button),
+              borderRadius: BorderRadius.circular(6),
               side: outlined ? const BorderSide(color: AppTheme.ink, width: 1.5) : BorderSide.none,
             ),
           ),
@@ -269,7 +269,7 @@ class DashTopCard extends StatelessWidget {
           Container(
             width: 56,
             height: 56,
-            decoration: ShapeDecoration(color: AppTheme.action, shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.button))),
+            decoration: ShapeDecoration(color: AppTheme.action, shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(6))),
             child: d == null
                 ? const Icon(Hi.calendar, size: 24, color: Colors.white)
                 : Column(mainAxisAlignment: MainAxisAlignment.center, children: [

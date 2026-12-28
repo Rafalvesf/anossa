@@ -27,6 +27,24 @@ Future<void> showGuestSheet(BuildContext context, Guest guest) => showIslandShee
       builder: (_) => _GuestSheet(guestId: guest.id),
     );
 
+/// «Tirar do evento?» — pergunta sempre outra vez (DESIGN.md §0,
+/// «Deslizar para editar ou apagar»). Também no caixote da linha.
+Future<bool?> confirmRemoveGuest(BuildContext context, Guest g) => showIslandDialog<bool>(
+      context: context,
+      builder: (d) => IslandAlert(
+        title: const Text('Tirar do evento?'),
+        content: Text('${g.name} sai da lista de convidados. Não dá para desfazer.'),
+        actions: [
+          PressScale(child: TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Manter'))),
+          PressScale(child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF9A3B27)),
+            onPressed: () => Navigator.of(d).pop(true),
+            child: const Text('Tirar'),
+          )),
+        ],
+      ),
+    );
+
 const _months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 String _day(DateTime d) {
   final l = d.toLocal();
@@ -93,21 +111,7 @@ class _GuestSheetState extends ConsumerState<_GuestSheet> {
   }
 
   Future<void> _remove(Guest g) async {
-    final ok = await showIslandDialog<bool>(
-      context: context,
-      builder: (d) => IslandAlert(
-        title: const Text('Tirar do evento?'),
-        content: Text('${g.name} sai da lista de convidados. Não dá para desfazer.'),
-        actions: [
-          PressScale(child: TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancelar'))),
-          PressScale(child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppStatusColors.declined),
-            onPressed: () => Navigator.of(d).pop(true),
-            child: const Text('Tirar'),
-          )),
-        ],
-      ),
-    );
+    final ok = await confirmRemoveGuest(context, g);
     if (ok != true || !mounted) return;
     await ref.read(guestsControllerProvider.notifier).removeGuest(g.id);
     if (mounted) Navigator.of(context).pop();
