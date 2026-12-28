@@ -111,7 +111,8 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
       for (final p in all)
         if ((_category == null || p.category == _category) && (q.isEmpty || '${p.name} ${p.line}'.toLowerCase().contains(q))) p,
     ];
-    final sel = pins.where((p) => p.id == _selected).firstOrNull;
+    // O cartão de baixo está sempre à vista: abre no primeiro pino.
+    final sel = pins.where((p) => p.id == _selected).firstOrNull ?? pins.firstOrNull;
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
 
@@ -157,7 +158,6 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
               options: MapOptions(
                 initialCenter: pins.isEmpty ? _lisboa : pins.first.at,
                 initialZoom: 13,
-                onTap: (_, _) => setState(() => _selected = null),
               ),
               children: [
                 TileLayer(
@@ -169,11 +169,11 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
                     Marker(
                       point: p.at,
                       width: 170,
-                      height: 96,
+                      height: 104,
                       alignment: Alignment.topCenter,
                       child: _PinView(
                         pin: p,
-                        on: p.id == _selected,
+                        on: p.id == sel?.id,
                         onTap: () {
                           setState(() => _selected = p.id);
                           _map.move(p.at, _map.camera.zoom);
@@ -239,7 +239,7 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
   }
 }
 
-/// O pino: a foto quadrada 36 com o aro branco 3 e, por baixo, a etiqueta
+/// O pino: a foto quadrada 40 (52 o escolhido) com o aro branco 3 e, por baixo, a etiqueta
 /// branca com o nome 13 negrito e a linha 11; o escolhido maior e verde.
 class _PinView extends StatelessWidget {
   final _Pin pin;
@@ -249,7 +249,7 @@ class _PinView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = on ? 44.0 : 36.0;
+    final size = on ? 52.0 : 40.0;
     final fg = on ? Colors.white : AppTheme.ink;
     return GestureDetector(
       onTap: onTap,
