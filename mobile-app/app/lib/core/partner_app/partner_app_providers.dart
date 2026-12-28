@@ -543,7 +543,7 @@ class PartnerBalanceData {
   final double uncollectedBalance;
 
   /// Pago pelos organizadores mas ainda retido pela À Nossa! — o sinal é
-  /// libertado 48 h depois de pago (migração 124), o restante 3 dias depois
+  /// libertado 48 h depois de pago (migração 124), o restante 2 dias depois
   /// do evento, sem disputa (migração 119).
   final double held;
 
@@ -633,7 +633,7 @@ final partnerBalanceProvider = FutureProvider<PartnerBalanceData>((ref) async {
             client: _clientDisplayName(row['events'] as Map<String, dynamic>?, row['profiles'] as Map<String, dynamic>?),
             deposit: deposit,
             amount: amount,
-            releaseAt: deposit ? paidAt?.add(const Duration(hours: 48)) : event?.add(const Duration(days: 3)),
+            releaseAt: deposit ? paidAt?.add(const Duration(hours: 48)) : event?.add(const Duration(days: 2)),
             net: net(amount, total),
           ));
         }
