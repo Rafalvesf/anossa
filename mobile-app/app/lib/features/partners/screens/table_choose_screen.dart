@@ -37,6 +37,12 @@ const _name16 = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink
 const _meta13 = TextStyle(fontSize: 13, color: _muted, height: 1.35);
 const _tab = [FontFeature.tabularFigures()];
 
+/// «3 €», «2,50 €» (os cêntimos só quando os há).
+String _eur(num v) => v == v.roundToDouble() ? euros(v) : euros(v, cents: true);
+
+/// Contas sempre com os cêntimos («72,00 €»).
+String _eurC(num v) => euros(v, cents: true);
+
 enum _Done { none, paid, later, saved, pending }
 
 /// Os menus abertos, o «Dividir» e o «Está tudo?» de uma reserva de mesa
@@ -176,7 +182,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
           if (_step < 2)
             _CountBar(
               label: count,
-              value: euros(total),
+              value: _eur(total),
               button: _step == 0 && !lastMenu
                   ? 'Próximo menu'
                   : _step == 0 && !_single
@@ -245,7 +251,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
           ),
           const SizedBox(width: 12),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(euros(TableDraft.menuPrice(p, d.isGroup)), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink)),
+            Text(_eur(TableDraft.menuPrice(p, d.isGroup)), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink)),
             const Text('por pessoa', style: _meta13),
           ]),
         ]),
@@ -302,7 +308,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
       return _ExtraLine(
         extra: e,
         first: first,
-        sub: euros(e.price),
+        sub: _eur(e.price),
         trailing: _Stepper(value: d.split[e.id] ?? 0, onChanged: (v) => d.setSplit(e.id, v), label: e.name),
       );
     }
@@ -316,7 +322,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
       return _ExtraLine(
         extra: e,
         first: first,
-        sub: q > n ? 'Vem com o menu, ${euros(e.price)} cada a mais' : 'Vem com o menu',
+        sub: q > n ? 'Vem com o menu, ${_eur(e.price)} cada a mais' : 'Vem com o menu',
         trailing: q == 0
             ? SnappyTap(
                 onTap: () => d.setMenuExtra(p.id, e.id, n + 1),
@@ -328,7 +334,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
     return _ExtraLine(
       extra: e,
       first: first,
-      sub: euros(e.price),
+      sub: _eur(e.price),
       trailing: _Stepper(value: d.menuExtras[p.id]?[e.id] ?? 0, onChanged: (v) => d.setMenuExtra(p.id, e.id, v), label: e.name),
     );
   }
@@ -435,7 +441,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
               _ExtraLine(
                 extra: e,
                 first: i == 0,
-                sub: euros(e.price),
+                sub: _eur(e.price),
                 trailing: _Stepper(value: d.split[e.id] ?? 0, onChanged: (v) => d.setSplit(e.id, v), label: e.name),
               ),
             const Divider(height: 1, thickness: 1, color: AppTheme.line),
@@ -506,7 +512,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
             for (final (i, s) in splits.indexed)
               _MoneyLine(
                 title: s.$2 > 1 ? '${s.$1.name}, ${s.$2}' : s.$1.name,
-                sub: 'Pediste tu, ${euros(s.$1.price * s.$2)}: só tu por agora',
+                sub: 'Pediste tu, ${_eur(s.$1.price * s.$2)}: só tu por agora',
                 amount: s.$1.price * s.$2,
                 first: i == 0,
                 check: true,
@@ -561,9 +567,9 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           const Expanded(child: Text('TOTAL', style: TextStyle(fontSize: 13, color: _muted))),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(euros(total + feeAmount),
+            Text(_eurC(total + feeAmount),
                 style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: _ink, fontFeatures: _tab)),
-            if (feeAmount > 0) Text('Inclui ${euros(feeAmount)} de taxa de serviço', style: _meta13),
+            if (feeAmount > 0) Text('Inclui ${_eurC(feeAmount)} de taxa de serviço', style: _meta13),
           ]),
         ]),
       ),
@@ -679,7 +685,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
         paid ? (mineOnly ? 'Pagaste' : 'Pago') : (d.eachPays ? 'A tua parte' : (saved || pending ? 'A pagar' : 'Por pagar')),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(
-            !paid && !saved && !pending ? '${euros(totalWithFee)}, até ${tableDay(_payUntil)}' : euros(totalWithFee),
+            !paid && !saved && !pending ? '${_eurC(totalWithFee)}, até ${tableDay(_payUntil)}' : _eurC(totalWithFee),
             style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
@@ -687,7 +693,7 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
                 fontFeatures: _tab),
           ),
           if (fee > 0)
-            Text('${paid && mineOnly ? '${d.menuCount} ${d.menuCount == 1 ? 'menu' : 'menus'}, i' : 'I'}nclui ${euros(fee)} de taxa de serviço',
+            Text('${paid && mineOnly ? '${d.menuCount} ${d.menuCount == 1 ? 'menu' : 'menus'}, i' : 'I'}nclui ${_eurC(fee)} de taxa de serviço',
                 style: _meta13),
         ]),
       ),
@@ -1098,7 +1104,7 @@ class _MoneyLine extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 12),
-          Text(euros(amount), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink, fontFeatures: _tab)),
+          Text(_eurC(amount), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink, fontFeatures: _tab)),
         ]),
       );
 }
@@ -1112,7 +1118,7 @@ class _TotalLine extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
           Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: _muted))),
-          Text(euros(amount), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink, fontFeatures: _tab)),
+          Text(_eurC(amount), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink, fontFeatures: _tab)),
         ]),
       );
 }

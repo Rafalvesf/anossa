@@ -734,7 +734,8 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
     if (table != null) {
       final n = table.menuCount;
       final missing = table.eachPays ? (n == 0 ? 1 : 0) : table.people - n;
-      barBox = ('$n DE ${table.people} MENUS', euros(table.menusTotal(tableMenus)));
+      final mt = table.menusTotal(tableMenus);
+      barBox = ('$n DE ${table.people} MENUS', mt == mt.roundToDouble() ? euros(mt) : euros(mt, cents: true));
       barLabel = missing > 0 ? (table.eachPays ? 'Escolhe o teu menu' : 'Faltam $missing ${missing == 1 ? 'menu' : 'menus'}') : 'Continuar';
       barAction = missing > 0 ? null : () => _openTableChoose(table, tableMenus);
     }
@@ -2332,7 +2333,7 @@ class _QtyMenuRow extends StatelessWidget {
                           style: const TextStyle(fontSize: 13, color: Color(0xFF263B2D))),
                     ],
                     const SizedBox(height: 2),
-                    Text('${euros(price)} por pessoa${groupPrice ? ', preço de grupo' : ''}',
+                    Text('${price == price.roundToDouble() ? euros(price) : euros(price, cents: true)} por pessoa${groupPrice ? ', preço de grupo' : ''}',
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink)),
                   ]),
                 ),
