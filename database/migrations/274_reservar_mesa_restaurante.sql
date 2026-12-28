@@ -19,11 +19,18 @@
 --   * `reserve_table(...)`: uma só chamada no fim (Pagar, Pagar mais tarde
 --     ou Guardar os menus). Repetir atualiza a mesma reserva.
 --   * Pagamentos que ficam sem nada para pagar saem (estado `failed`).
+--   * Em cima da hora (pedido do Rafael, 2026-12-28): com menos de 2 dias
+--     para o jantar, quem reserva paga logo — a mesa fica guardada 15 min
+--     e, sem pagamento, liberta-se; os outros pagam até 2 h antes; o prazo
+--     de escolher passa a ser o próprio dia; e, pago a menos de 48 h do
+--     jantar, os 20 % para o restaurante valem logo.
 -- Corre depois da 273.
 
 -- ---------- 1. tabelas e colunas ----------
 alter table public.bookings add column if not exists event_time time;
 alter table public.quote_requests add column if not exists table_draft jsonb;
+-- Mesa em cima da hora: guardada até aqui à espera do pagamento de quem reserva.
+alter table public.bookings add column if not exists table_hold_until timestamptz;
 
 alter table public.partner_profiles
   add column if not exists seats_total integer check (seats_total is null or seats_total between 1 and 5000),
@@ -164,6 +171,53 @@ exception when others then
 end;
 $$;
 
+-- ---------- 3b. prazos: o normal e o «em cima da hora» ----------
+-- O prazo de escolher é 2 dias antes; com menos do que isso já ao
+-- reservar, passa a ser o próprio dia (substitui o gatilho da 266).
+create or replace function public.choice_deadline_two_days()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if new.choice_deadline is not null and new.event_date is not null then
+    new.choice_deadline := case when new.event_date - 2 < current_date then new.event_date else new.event_date - 2 end;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.table_event_start(p_date date, p_time time)
+returns timestamptz language sql stable set search_path = public, pg_temp as $$
+  select (p_date + coalesce(p_time, time '20:00')) at time zone 'Europe/Lisbon';
+$$;
+
+-- Até quando paga `p_payer`: quem reserva em cima da hora, até ao fim dos
+-- 15 min (enquanto nada está pago); os outros em cima da hora, até 2 h
+-- antes do jantar; no resto, até ao fim do dia do prazo (2 dias antes).
+create or replace function public.table_pay_due(p_booking_id uuid, p_payer uuid)
+returns timestamptz language sql stable set search_path = public, pg_temp as $$
+  select case
+    when b.table_hold_until is not null and p_payer = b.couple_id
+         and not exists (select 1 from public.payments p where p.booking_id = b.id and p.status = 'paid')
+      then b.table_hold_until
+    when b.choice_deadline is not null and b.choice_deadline >= b.event_date
+      then greatest(now(), public.table_event_start(b.event_date, b.event_time) - interval '2 hours')
+    else (coalesce(b.choice_deadline, b.event_date) + 1)::timestamptz
+  end
+  from public.bookings b where b.id = p_booking_id;
+$$;
+
+-- Até quando se cancela com tudo de volta: 48 h depois de pagar, mas só se
+-- se pagou a mais de 48 h do jantar.
+create or replace function public.table_full_refund_until(p_booking_id uuid, p_paid_at timestamptz)
+returns timestamptz language sql stable set search_path = public, pg_temp as $$
+  select case
+    when p_paid_at is null then null
+    when b.event_date is not null and p_paid_at > public.table_event_start(b.event_date, b.event_time) - interval '48 hours'
+      then p_paid_at
+    else p_paid_at + interval '48 hours'
+  end
+  from public.bookings b where b.id = p_booking_id;
+$$;
+
 -- ---------- 4. criar a reserva de mesa a partir do pedido ----------
 create or replace function public._create_table_booking(p_quote_id uuid, p_actor_type text)
 returns uuid
@@ -193,6 +247,11 @@ begin
   values (v_quote.couple_id, v_quote.partner_id, v_quote.wedding_id, v_proposal_id, v_event_date, public._safe_time(v_quote.start_time), 0, 0, now(),
           'confirmed', now(), 'each', v_quote.payer_mode, v_quote.people, v_event_date - 2, v_quote.paid_for)
   returning id into v_booking_id;
+
+  -- Em cima da hora, quem reserva paga logo: a mesa fica guardada 15 min.
+  if p_actor_type = 'couple' and v_event_date - 2 < current_date then
+    update public.bookings set table_hold_until = now() + interval '15 minutes' where id = v_booking_id;
+  end if;
 
   insert into public.booking_events (booking_id, event_type, old_status, new_status, actor_type, actor_id)
   values (v_booking_id, 'booking_created', null, 'confirmed', p_actor_type, auth.uid());
@@ -372,7 +431,6 @@ begin
   select coalesce(sum(amount + extras_amount + upgrade_amount), 0) into v_sum from public.booking_guest_choices where booking_id = v_b.id;
   v_sum := v_sum + coalesce((select sum(unit_price * qty) from public.booking_shared_items where booking_id = v_b.id), 0);
   update public.bookings set total_amount = v_sum, updated_at = now() where id = v_b.id;
-  v_due := (coalesce(v_b.choice_deadline, v_b.event_date) + 1)::timestamptz;
 
   for r in
     select payer, sum(total) as total from (
@@ -399,6 +457,7 @@ begin
     group by payer
   loop
     v_type := case when v_b.payer_mode = 'organizer' and r.payer = v_b.couple_id then 'final_payment' else 'guest_share' end;
+    v_due := public.table_pay_due(v_b.id, r.payer);
     select id into v_payment from public.payments
     where booking_id = v_b.id and payer_id = r.payer and type::text = v_type and status = 'pending'
     order by created_at desc limit 1;
@@ -505,7 +564,9 @@ begin
       if v_slot->>'status' <> 'ok' then raise exception 'needs_request' using errcode = 'P0001'; end if;
       update public.bookings
         set event_date = p_event_date, event_time = p_time, people = v_people, payer_mode = v_mode,
-            choice_deadline = p_event_date - 2, updated_at = now()
+            choice_deadline = p_event_date - 2,
+            table_hold_until = case when p_event_date - 2 < current_date then now() + interval '15 minutes' end,
+            updated_at = now()
       where id = v_booking.id;
     end if;
     perform public._apply_table_draft(v_booking.id, p_draft, auth.uid());
@@ -566,7 +627,11 @@ begin
     'payment_id', v_payment.id,
     'amount', coalesce(v_payment.amount, 0),
     'pay_opens_on', p_event_date - 60,
-    'pay_until', p_event_date - 2
+    'pay_until', case when v_booking_id is not null then public.table_pay_due(v_booking_id, auth.uid())
+                      else (p_event_date - 1)::timestamptz end,
+    -- Em cima da hora: paga-se já (sem «Pagar mais tarde»).
+    'pay_now', p_event_date - 2 < current_date,
+    'hold_until', (select table_hold_until from public.bookings where id = v_booking_id)
   );
 end;
 $$;
@@ -694,7 +759,7 @@ begin
     'paid', paid,
     'service_fee', fee,
     'paid_at', first_paid,
-    'full_refund_until', case when last_paid is null then null else last_paid + interval '48 hours' end,
+    'full_refund_until', public.table_full_refund_until(p_booking_id, last_paid),
     'can_cancel', b.status in ('confirmed', 'awaiting_deposit') and (b.event_date is null or b.event_date >= current_date)
   );
 end;
@@ -702,5 +767,143 @@ $$;
 
 -- ---------- 11. os «Lugares» editam-se pelo próprio restaurante ----------
 -- (as colunas novas seguem as regras de escrita de partner_profiles.)
+
+-- ---------- 12. em cima da hora: mesa guardada 15 min e cancelar ----------
+-- (a expire_overdue_bookings é a que está em produção, com a mesa guardada
+-- antes do «resto não pago».)
+create or replace function public.expire_overdue_bookings()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  r record;
+begin
+  with expired as (
+    update public.bookings
+    set status = 'expired'
+    where status = 'awaiting_deposit' and hold_expires_at < now()
+    returning id
+  )
+  insert into public.booking_events (booking_id, event_type, old_status, new_status, actor_type)
+  select id, 'hold_expired', 'awaiting_deposit', 'expired', 'system' from expired;
+
+  update public.payments
+  set status = 'failed', updated_at = now()
+  where type = 'deposit' and status = 'pending'
+    and booking_id in (select id from public.bookings where status = 'expired');
+
+  -- 274: mesa em cima da hora que ninguém pagou nos 15 min — liberta-se.
+  for r in
+    select b.id as booking_id, b.wedding_id, b.partner_id, b.private_owner
+    from public.bookings b
+    where b.status = 'confirmed' and b.table_hold_until is not null and b.table_hold_until < now()
+      and not exists (select 1 from public.payments p where p.booking_id = b.id and p.status = 'paid')
+    for update of b
+  loop
+    update public.bookings set status = 'expired', table_hold_until = null, updated_at = now() where id = r.booking_id;
+    insert into public.booking_events (booking_id, event_type, old_status, new_status, actor_type)
+    values (r.booking_id, 'table_hold_expired', 'confirmed', 'expired', 'system');
+    update public.payments set status = 'failed', updated_at = now()
+    where booking_id = r.booking_id and status in ('pending', 'overdue');
+    perform public.set_private_context(null);
+    insert into public.notifications (wedding_id, profile_id, type, title, body, link)
+    values (r.wedding_id, r.private_owner, 'booking_cancelled', 'Mesa libertada',
+            'Não foi paga nos 15 minutos e a mesa ficou livre. Podes reservar outra vez.', '/bookings');
+    insert into public.notifications (wedding_id, partner_id, type, title, subtitle, body)
+    values (r.wedding_id, r.partner_id, 'booking_cancelled', 'Reserva sem efeito',
+            public.couple_label(r.wedding_id),
+            'Não pagaram nos 15 minutos. A mesa ficou livre.');
+  end loop;
+
+  -- Restante não pago a tempo (só os criados com esta regra: prazo
+  -- depois de 2026-11-20). O sinal não é devolvido.
+  for r in
+    select pay.id as payment_id, b.id as booking_id, b.status, b.wedding_id, b.partner_id, b.private_owner
+    from public.payments pay
+    join public.bookings b on b.id = pay.booking_id
+    where pay.type = 'final_payment' and pay.status = 'pending'
+      and pay.due_at < now() and pay.due_at > '2026-11-21'::timestamptz
+      and b.status = 'confirmed'
+    for update of b
+  loop
+    update public.bookings set status = 'cancelled_by_couple', cancelled_at = now() where id = r.booking_id;
+    insert into public.booking_events (booking_id, event_type, old_status, new_status, actor_type, metadata)
+    values (r.booking_id, 'final_payment_missed', r.status, 'cancelled_by_couple', 'system',
+            jsonb_build_object('refund_deposit', false, 'refund_final', false));
+    update public.payments set status = 'failed', updated_at = now()
+    where booking_id = r.booking_id and status in ('pending', 'overdue');
+    perform public.set_private_context(null);
+    insert into public.notifications (wedding_id, profile_id, type, title, body, link)
+    values (r.wedding_id, r.private_owner, 'booking_cancelled', 'Reserva cancelada',
+            'O resto não foi pago até ao prazo e a reserva foi cancelada. O sinal não é devolvido.', '/bookings');
+    insert into public.notifications (wedding_id, partner_id, type, title, subtitle, body)
+    values (r.wedding_id, r.partner_id, 'booking_cancelled', 'Reserva cancelada',
+            public.couple_label(r.wedding_id),
+            'O organizador não pagou o resto até ao prazo. A data fica livre e o sinal fica contigo.');
+  end loop;
+end;
+$$;
+
+create or replace function public.cancel_my_share(p_booking_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  me uuid := auth.uid();
+  b record;
+  ids uuid[];
+  oldest timestamptz;
+  keep int;
+begin
+  if me is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  select id, status, event_date, couple_id into b from public.bookings where id = p_booking_id for update;
+  if b.id is null then raise exception 'not_found' using errcode = 'P0002'; end if;
+  if b.status not in ('confirmed', 'awaiting_deposit') then
+    raise exception 'invalid_state' using errcode = 'P0001';
+  end if;
+  if b.event_date is not null and b.event_date < current_date then
+    raise exception 'too_late' using errcode = 'P0001';
+  end if;
+  if not exists (
+    select 1 from public.booking_guest_choices c
+    where c.booking_id = p_booking_id
+      and me in (coalesce(c.payer_id, c.profile_id), c.extras_payer, c.profile_id)
+  ) then
+    raise exception 'not_in_booking' using errcode = '42501';
+  end if;
+
+  select array_agg(p.id), min(p.paid_at) into ids, oldest
+  from public.payments p
+  where p.booking_id = p_booking_id and p.payer_id = me and p.status = 'paid';
+  -- Pago há 48 h ou menos (e a mais de 48 h do jantar): tudo de volta;
+  -- depois, 20 % ficam para o restaurante (e a taxa de serviço não volta).
+  keep := case when oldest is null or now() <= public.table_full_refund_until(p_booking_id, oldest) then 0 else 20 end;
+
+  -- Os menus e extras que eu pago saem; o que outros pagam fica.
+  delete from public.booking_guest_choices c
+  where c.booking_id = p_booking_id and coalesce(c.payer_id, c.profile_id) = me;
+  update public.booking_guest_choices c set extras_snapshot = '[]'::jsonb, extras_amount = 0, extras_payer = null, extras_payment_id = null
+  where c.booking_id = p_booking_id and c.extras_payer = me;
+
+  insert into public.booking_events (booking_id, event_type, actor_type, actor_id, metadata)
+  values (p_booking_id, 'guest_share_cancelled', 'couple', me, jsonb_build_object(
+    'refund_required', ids is not null,
+    'refund_payment_ids', coalesce(to_jsonb(ids), '[]'::jsonb),
+    'partner_keep_pct', keep
+  ));
+
+  return jsonb_build_object('refund_payment_ids', coalesce(to_jsonb(ids), '[]'::jsonb), 'partner_keep_pct', keep);
+end;
+$$;
+revoke all on function public.cancel_my_share(uuid) from public;
+grant execute on function public.cancel_my_share(uuid) to authenticated;
+
+
+grant execute on function public.table_pay_due(uuid, uuid) to authenticated;
+grant execute on function public.table_full_refund_until(uuid, timestamptz) to authenticated;
 
 insert into public.applied_migrations (id) values ('274') on conflict do nothing;
