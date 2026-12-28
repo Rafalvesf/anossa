@@ -497,6 +497,7 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
               ),
             )),
           ),
+          V2RoundButton(icon: Hi.heart, tooltip: 'Favoritos', onTap: () => context.push('/favoritos')),
         ]),
       ),
       Padding(
