@@ -23,7 +23,8 @@
 --     para o jantar, quem reserva paga logo — a mesa fica guardada 15 min
 --     e, sem pagamento, liberta-se; os outros pagam até 2 h antes; o prazo
 --     de escolher passa a ser o próprio dia; e, pago a menos de 48 h do
---     jantar, os 20 % para o restaurante valem logo.
+--     jantar, os 20 % para o restaurante valem logo. Reserva-se até 30 min
+--     antes da hora.
 -- Corre depois da 273.
 
 -- ---------- 1. tabelas e colunas ----------
@@ -529,6 +530,10 @@ begin
   if not public.wedding_can(p_wedding_id, 'conversas'::text) then raise exception 'forbidden' using errcode = '42501'; end if;
   if v_mode not in ('organizer', 'each') then raise exception 'validation_error' using errcode = '22023'; end if;
   if p_event_date is null or p_event_date < current_date then raise exception 'too_late' using errcode = 'P0003'; end if;
+  -- Pelo menos 30 min antes da hora (pedido do Rafael, 2026-12-28).
+  if public.table_event_start(p_event_date, p_time) < now() + interval '30 minutes' then
+    raise exception 'too_late' using errcode = 'P0003';
+  end if;
   if not public.is_partner_profile_visible(p_partner_id) then raise exception 'not_found' using errcode = 'P0002'; end if;
   if public.partner_blocked_by_secret(p_wedding_id, p_partner_id) then
     raise exception 'partner_unavailable' using errcode = 'P0010';
