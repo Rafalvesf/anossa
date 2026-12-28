@@ -875,6 +875,14 @@ export const MIGRATIONS: PendingMigration[] = [
     what: "Cada pagamento guarda o NIF escolhido ao pagar (ou «Sem NIF») e a taxa de serviço paga. Quem pagou vê o comprovativo; o restaurante vê quem pagou na app, quanto (sem a taxa) e o NIF, para passar a fatura. A fatura da taxa de serviço passa a usar o NIF escolhido. Corre antes da versão nova da app e das funções create-payment-intent e issue-commission-invoices.",
     check: { kind: "marker", id: "271" },
   },
+  {
+    file: "272_a_tua_reserva_cancelar_a_minha_parte.sql",
+    date: "2026-12-28",
+    title: "«A tua reserva» do convidado e «Cancelar a minha parte»",
+    what: "O convidado vê a sua parte numa reserva de restaurante (cada menu e extra que paga, quanto pagou e a taxa incluída) e pode cancelar a sua parte com quem vem com ele: tudo de volta até 48 h depois de pagar; depois, 20 % ficam para o restaurante e a taxa de serviço não volta. Os outros vão na mesma. Corre depois da 271.",
+    after: "271",
+    check: { kind: "marker", id: "272" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";

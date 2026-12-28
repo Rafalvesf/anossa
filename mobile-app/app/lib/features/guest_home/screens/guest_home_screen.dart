@@ -387,7 +387,7 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
       if (going && hasTodo) {
         body.addAll([KeyedSubtree(key: _todoKey, child: KitCaps(isToday ? 'Para fazer' : 'Para fazer (${tables.where((t) => t.needsAction).length})')), GuestTablesAlerts(eventId: id)]);
       } else if (going && tables.isNotEmpty) {
-        body.addAll([KeyedSubtree(key: _todoKey, child: const KitCaps('Para fazer')), const DashAllDone()]);
+        body.addAll([KeyedSubtree(key: _todoKey, child: const KitCaps('Para fazer')), const DashAllDone(), GuestTablesAlerts(eventId: id)]);
       } else {
         body.addAll([KeyedSubtree(key: _todoKey, child: const KitCaps('Para fazer')), DashTasksEmpty(star: !nothing)]);
       }

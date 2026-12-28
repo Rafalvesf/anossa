@@ -776,12 +776,31 @@ class GuestTablesAlerts extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tables = ref.watch(myEventTablesProvider(eventId)).value ?? const <EventTable>[];
     final todo = tables.where((t) => t.needsAction).toList();
-    if (todo.isEmpty) return const SizedBox.shrink();
+    // As reservas onde já tratei da minha parte: «A tua reserva» (28b).
+    final done = tables.where((t) => !t.needsAction && (t.myChoice != null || t.myPayment != null)).toList();
+    if (todo.isEmpty && done.isEmpty) return const SizedBox.shrink();
     return Column(children: [
       for (final t in todo)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: _alert(context, ref, t),
+        ),
+      for (final t in done)
+        SnappyTap(
+          onTap: () => context.push('/reserva-convidado/$eventId/${t.bookingId}'),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.line))),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  const Text('A tua reserva', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  Text(t.partnerName, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                ]),
+              ),
+              const Icon(Hi.chevronRight, size: 20, color: AppTheme.ink),
+            ]),
+          ),
         ),
     ]);
   }
