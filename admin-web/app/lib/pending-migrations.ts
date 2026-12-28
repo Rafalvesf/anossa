@@ -870,11 +870,42 @@ export const MIGRATIONS: PendingMigration[] = [
     check: { kind: "marker", id: "268" },
   },
   {
+    file: "269_menus_extras_seccoes_grupos_custo.sql",
+    date: "2026-12-27",
+    title: "Menus de grupo, secções e partes, o que inclui, IVA e custo",
+    what: "Apagar um menu ou extra arquiva-o (as reservas ficam como estão). O grupo define-se nos Lugares (9 pessoas por omissão) e cada menu pode ser de grupo, só para grupos e ter preço de grupo. Secções criadas e partes (o «Outros» passa a secção criada), um extra em várias secções, o que inclui e não inclui a partir dos extras (1 por pessoa ou à discrição), o IVA por menu e extra, e os ingredientes, o custo e a margem que só o restaurante vê. O que vem incluído no menu deixa de se pagar. Os apagados já não contam: até 10 menus vivos, o perfil completo conta só os vivos e não se reserva um menu ou extra apagado.",
+    after: "268",
+    check: { kind: "marker", id: "269" },
+  },
+  {
     file: "270_tarefa_faturacao.sql",
     date: "2026-12-27",
     title: "Tarefa IMPORTANTE: faturação",
     what: "Junta ao «Pendentes» a tarefa da faturação: a conta e os segredos do InvoiceXpress (a ligação já existe), os dados da empresa e o que confirmar com o contabilista. Não muda mais nada.",
     check: { kind: "marker", id: "270" },
+  },
+  {
+    file: "271_nif_na_fatura_comprovativo.sql",
+    date: "2026-12-27",
+    title: "NIF na fatura e comprovativo",
+    what: "Cada pagamento guarda o NIF escolhido ao pagar (ou «Sem NIF») e a taxa de serviço paga. Quem pagou vê o comprovativo; o restaurante vê quem pagou na app, quanto (sem a taxa) e o NIF, para passar a fatura. A fatura da taxa de serviço passa a usar o NIF escolhido. Corre antes da versão nova da app e das funções create-payment-intent e issue-commission-invoices.",
+    check: { kind: "marker", id: "271" },
+  },
+  {
+    file: "272_a_tua_reserva_cancelar_a_minha_parte.sql",
+    date: "2026-12-28",
+    title: "«A tua reserva» do convidado e «Cancelar a minha parte»",
+    what: "O convidado vê a sua parte numa reserva de restaurante (cada menu e extra que paga, quanto pagou e a taxa incluída) e pode cancelar a sua parte com quem vem com ele: tudo de volta até 48 h depois de pagar; depois, 20 % ficam para o restaurante e a taxa de serviço não volta. Os outros vão na mesma. Corre depois da 271.",
+    after: "271",
+    check: { kind: "marker", id: "272" },
+  },
+  {
+    file: "273_avaliacoes_criterios_fotos_apagar.sql",
+    date: "2026-12-28",
+    title: "Avaliações com 4 critérios, fotos e apagar",
+    what: "Avaliar com Comida, Atendimento, Ambiente e Qualidade e preço (a nota geral é a média), um comentário até 1000 caracteres e até 6 fotos (balde público review-photos, cada um só escreve na sua pasta). Quem escreveu pode editar e apagar a avaliação. As avaliações antigas ficam como estão.",
+    after: "272",
+    check: { kind: "marker", id: "273" },
   },
 ];
 
