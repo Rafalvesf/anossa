@@ -1794,13 +1794,13 @@ class _PartnerHero extends StatelessWidget {
                     // 2026-11-23): partilhar e favorito.
                     const SizedBox(width: 10),
                     _GlassButton(
-                      icon: Icon(Hi.share, size: 24, color: Color.lerp(Colors.white, AppTheme.ink, white), shadows: white > 0.5 ? null : kPhotoIconShadows),
+                      icon: white > 0.5 ? const Icon(Hi.share, size: 24, color: AppTheme.ink) : const PhotoIconBox(Hi.share),
                       label: 'Partilhar',
                       onTap: onShare,
                     ),
                     if (!overMap) const SizedBox(width: 10),
                     if (!overMap) _GlassButton(
-                      icon: Icon(favorited ? Hi.heart : Hi.heartOutline, size: 24, color: Color.lerp(Colors.white, AppTheme.ink, white), shadows: white > 0.5 ? null : kPhotoIconShadows),
+                      icon: white > 0.5 ? Icon(favorited ? Hi.heart : Hi.heartOutline, size: 24, color: AppTheme.ink) : PhotoIconBox(favorited ? Hi.heart : Hi.heartOutline),
                       label: favorited ? 'Remover dos favoritos' : 'Guardar nos favoritos',
                       onTap: onFavorite,
                     ),

@@ -400,7 +400,9 @@ class PhotoIconBox extends StatelessWidget {
   final IconData icon;
   const PhotoIconBox(this.icon, {super.key});
 
-  static const color = Color(0xBF4C7758);
+  // Verde claro (100) com o ícone verde 900 (pedido do Rafael, 2027-01-02).
+  static const color = Color(0xFFE2EDE5);
+  static const iconColor = Color(0xFF263B2D);
 
   @override
   Widget build(BuildContext context) => Container(
@@ -408,7 +410,7 @@ class PhotoIconBox extends StatelessWidget {
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-        child: Icon(icon, size: 24, color: Colors.white),
+        child: Icon(icon, size: 24, color: iconColor),
       );
 }
 
