@@ -61,6 +61,7 @@ import 'package:copo_dagua_app/features/invite/screens/rsvp_page_screen.dart';
 import 'package:copo_dagua_app/core/event/menu_style.dart';
 import 'package:copo_dagua_app/main.dart';
 import 'package:copo_dagua_app/features/guests/widgets/menu_gifts.dart';
+import 'package:copo_dagua_app/core/event/panel_request.dart';
 import 'package:copo_dagua_app/shared/widgets/page_header.dart' show AddActionButton;
 
 // ---------------------------------------------------------------- dados
@@ -886,9 +887,9 @@ void main() {
       }));
   // Menus por dar (276): o Resumo, a aba Convidados, «Para quem é?» e o menu dado.
   testWidgets('61_resumo_menus', (t) => _shoot(t, '61_resumo_menus', couple, '/evento'));
-  testWidgets('61b_convidados_menus', (t) => _shoot(t, '61b_convidados_menus', couple, '/evento', after: _tapText('Convidados')));
+  testWidgets('61b_convidados_menus', (t) => _shoot(t, '61b_convidados_menus', couple, '/evento', after: (t) async => orgPanelRequest.value = 1));
   testWidgets('61c_para_quem_e', (t) => _shoot(t, '61c_para_quem_e', couple, '/evento', after: (t) async {
-        await _tapText('Convidados')(t);
+        orgPanelRequest.value = 1;
         for (var i = 0; i < 6; i++) {
           await t.pump(const Duration(milliseconds: 120));
         }
