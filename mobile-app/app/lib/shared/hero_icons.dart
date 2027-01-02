@@ -22,8 +22,10 @@ class Hi {
   static const IconData arrowTrendingUp = IconData(0xE00A, fontFamily: 'HeroiconsSolid');
   static const IconData arrowUp = IconData(0xE00B, fontFamily: 'HeroiconsSolid');
   static const IconData arrowUpOnSquare = IconData(0xE00C, fontFamily: 'HeroiconsSolid');
-  /// Partilhar: seta curva de traço (como no Shotgun, 2026-11-30).
-  static const IconData share = IconData(0xE093, fontFamily: 'HeroiconsSolid');
+  /// Partilhar: o «share» da Heroicons (os três nós), como nos mockups
+  /// (pedido 2027-01-02: «os icons»); antes a seta curva do Shotgun.
+  static const IconData share = IconData(0xE094, fontFamily: 'HeroiconsSolid');
+  static const IconData shareArrow = IconData(0xE093, fontFamily: 'HeroiconsSolid');
   static const IconData arrowUturnLeft = IconData(0xE00D, fontFamily: 'HeroiconsSolid');
   static const IconData atSymbol = IconData(0xE00E, fontFamily: 'HeroiconsSolid');
   static const IconData banknotes = IconData(0xE00F, fontFamily: 'HeroiconsSolid');

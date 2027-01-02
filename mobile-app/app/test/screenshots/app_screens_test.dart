@@ -899,6 +899,8 @@ void main() {
   testWidgets('62a_painel_desce_meio', (t) => _shoot(t, '62a_painel_desce_meio', couple, '/evento', after: scrollBy(120), settle: false));
   testWidgets('62a2_painel_desce_caixa', (t) => _shoot(t, '62a2_painel_desce_caixa', couple, '/evento', after: scrollBy(215), settle: false));
   testWidgets('62b_painel_preso', (t) => _shoot(t, '62b_painel_preso', couple, '/evento', after: scrollBy(520), settle: false));
+  testWidgets('62c0_parceiro_sobe_logo', (t) => _shoot(t, '62c0_parceiro_sobe_logo', couple, '/parceiro/${_partners.first.id}', extra: _partners.first, after: scrollBy(60), settle: false));
+  testWidgets('62c1_parceiro_sobe_logo2', (t) => _shoot(t, '62c1_parceiro_sobe_logo2', couple, '/parceiro/${_partners.first.id}', extra: _partners.first, after: scrollBy(95), settle: false));
   testWidgets('62c_parceiro_desce_meio', (t) => _shoot(t, '62c_parceiro_desce_meio', couple, '/parceiro/${_partners.first.id}', extra: _partners.first, after: scrollBy(140), settle: false));
   testWidgets('62d_parceiro_preso', (t) => _shoot(t, '62d_parceiro_preso', couple, '/parceiro/${_partners.first.id}', extra: _partners.first, after: scrollBy(620), settle: false));
   testWidgets('61b_convidados_menus', (t) => _shoot(t, '61b_convidados_menus', couple, '/evento', after: (t) async => orgPanelRequest.value = 1));

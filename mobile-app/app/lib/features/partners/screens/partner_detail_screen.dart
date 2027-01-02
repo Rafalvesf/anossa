@@ -72,6 +72,30 @@ import 'package:copo_dagua_app/shared/widgets/enter_scale.dart';
 // o cartão por baixo).
 const double _kHeroHeight = 200;
 
+/// Subida do logótipo e do nome até ao lado da seta (regra 2026-12-27,
+/// «Animação a descer e a subir»): 0 com a página no topo, 1 com o topo
+/// preso. Acompanha o scroll nos últimos 60 px antes de prender.
+double _heroMorph(double offset, double topPad) {
+  final range = math.max(1.0, _kHeroHeight - (topPad + 68));
+  return ((offset - (range - 60)) / 60).clamp(0.0, 1.0).toDouble();
+}
+
+/// O logótipo quadrado do parceiro (cantos 6 e a sombra das fotos).
+Widget _partnerLogo(Partner p, double size) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: AppTheme.ink, borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: p.imageUrl == null || p.imageUrl!.isEmpty
+            ? Center(
+                child: Text(p.name.trim().isEmpty ? '?' : p.name.trim()[0].toUpperCase(),
+                    style: TextStyle(fontSize: size * 0.37, fontWeight: FontWeight.w700, color: Colors.white)),
+              )
+            : SizedNetworkImage(p.imageUrl!, fit: BoxFit.cover),
+      ),
+    );
+
 final _partnerBookableEventsProvider =
     FutureProvider.autoDispose.family<List<Event>, String>((ref, partnerId) async {
   final myId = ref.watch(authControllerProvider).profile?.id;
@@ -205,6 +229,11 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
   // As abas ficam presas por baixo do topo ao descer (pedido 2026-12-26).
   final _tabsKey = GlobalKey();
   final _stackKey = GlobalKey();
+  // A subida do logótipo e do nome (cabeça → topo preso).
+  final _headLogoKey = GlobalKey();
+  final _headNameKey = GlobalKey();
+  final _lockLogoKey = GlobalKey();
+  final _lockNameKey = GlobalKey();
 
   /// Percentagem do sinal deste parceiro (`partner_deposit_pct`, 191): 100
   /// = sem sinal. Lida ao abrir «Reservar».
@@ -480,7 +509,8 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
     final stats = ref.watch(partnerPublicStatsProvider(partner.id)).value;
     const ink = AppTheme.ink;
     const muted = Color(0xFF57534E);
-    const cream = Color(0xFFF2F2F2);
+    // Fundo branco em todas as páginas (regra 2026-11-30).
+    const cream = Colors.white;
 
     Widget sectionTitle(String t, {String? action, VoidCallback? onAction}) => Padding(
           padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
@@ -777,6 +807,9 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
                   padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 16, AppTheme.screenMargin, 0),
                   child: _PartnerHeadCard(
                     partner: partner,
+                    morphScroll: _scroll,
+                    logoKey: _headLogoKey,
+                    nameKey: _headNameKey,
                     priceBox: PriceBox(defaultBox().$1, defaultBox().$2, outlined: true),
                     ratingText: summary.count > 0 ? avgText : null,
                     reviewCount: summary.count,
@@ -884,10 +917,60 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
               favorited: favorited,
               publicView: pub,
               overMap: widget.overMap,
+              lockLogoKey: _lockLogoKey,
+              lockNameKey: _lockNameKey,
               ownerActions: widget.ownerView ? widget.ownerActions : null,
               onBack: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : context.go('/partners'),
               onShare: () => _share(partner),
               onFavorite: toggleFavorite,
+            ),
+          ),
+          // O logótipo e o nome sobem da cabeça até ao lado da seta e
+          // encolhem (76 → 52, 20 → 16), a acompanhar o dedo; ao subir,
+          // voltam ao sítio (regra 2026-12-27).
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _scroll,
+                builder: (context, _) {
+                  final off = _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
+                  final t = _heroMorph(off, topPad);
+                  if (t <= 0) return const SizedBox.shrink();
+                  final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+                  Rect? rectOf(GlobalKey k) {
+                    final b = k.currentContext?.findRenderObject() as RenderBox?;
+                    if (b == null || stackBox == null || !b.attached || !b.hasSize) return null;
+                    return b.localToGlobal(Offset.zero, ancestor: stackBox) & b.size;
+                  }
+                  final fromLogo = rectOf(_headLogoKey), toLogo = rectOf(_lockLogoKey);
+                  final fromName = rectOf(_headNameKey), toName = rectOf(_lockNameKey);
+                  if (fromLogo == null || toLogo == null || fromName == null || toName == null) {
+                    return const SizedBox.shrink();
+                  }
+                  final e = Curves.easeOut.transform(t);
+                  final logo = Rect.lerp(fromLogo, toLogo, e)!;
+                  final name = Rect.lerp(fromName, toName, e)!;
+                  final fs = 20 + (16 - 20) * e;
+                  return Stack(children: [
+                    Positioned(left: logo.left, top: logo.top, child: _partnerLogo(partner, logo.width)),
+                    Positioned(
+                      left: name.left,
+                      top: name.top,
+                      width: name.width,
+                      child: Row(children: [
+                        Flexible(
+                          child: Text(capFirst(partner.name),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: fs, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                        ),
+                        const SizedBox(width: 4),
+                        VerifiedBadge(partner),
+                      ]),
+                    ),
+                  ]);
+                },
+              ),
             ),
           ),
           // Sem os atalhos para as secções por baixo do topo reduzido
@@ -1623,6 +1706,8 @@ class _PartnerHero extends StatelessWidget {
   final bool favorited;
   final bool publicView;
   final bool overMap;
+  final GlobalKey? lockLogoKey;
+  final GlobalKey? lockNameKey;
 
   /// Modo dono: estes botões no lugar de voltar, partilhar e favorito.
   final List<Widget>? ownerActions;
@@ -1639,6 +1724,8 @@ class _PartnerHero extends StatelessWidget {
     required this.favorited,
     required this.publicView,
     this.overMap = false,
+    this.lockLogoKey,
+    this.lockNameKey,
     this.ownerActions,
     required this.onBack,
     required this.onShare,
@@ -1741,16 +1828,17 @@ class _PartnerHero extends StatelessWidget {
                           offset: Offset(0, (1 - mini) * 6),
                           child: Row(children: [
                             // O logótipo quadrado 52 com cantos 6 (topo preso, 2026-12-27).
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
-                              child: ClipRRect(borderRadius: BorderRadius.circular(6), child: PartnerPhoto(partner, iconSize: 16)),
+                            // Desenhado pela subida (por cima); aqui só guarda o sítio.
+                            Opacity(
+                              opacity: lockLogoKey == null ? 1 : 0,
+                              child: KeyedSubtree(key: lockLogoKey, child: _partnerLogo(partner, 52)),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                                Row(children: [
+                                Opacity(
+                                  opacity: lockNameKey == null ? 1 : 0,
+                                  child: Row(key: lockNameKey, children: [
                                   Flexible(
                                     child: Text(capFirst(partner.name),
                                         maxLines: 1,
@@ -1760,6 +1848,7 @@ class _PartnerHero extends StatelessWidget {
                                   const SizedBox(width: 4),
                                   VerifiedBadge(partner),
                                 ]),
+                                ),
                                 Text(metaLine,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1855,8 +1944,16 @@ class _PartnerHeadCard extends ConsumerStatefulWidget {
   /// Logo por baixo da linha da nota: «Aberto agora, fecha às …».
   final List<Widget> afterRating;
 
+  /// A subida do logótipo e do nome até ao topo preso.
+  final ScrollController? morphScroll;
+  final GlobalKey? logoKey;
+  final GlobalKey? nameKey;
+
   const _PartnerHeadCard({
     required this.partner,
+    this.morphScroll,
+    this.logoKey,
+    this.nameKey,
     required this.priceBox,
     required this.ratingText,
     required this.reviewCount,
@@ -1873,6 +1970,35 @@ class _PartnerHeadCard extends ConsumerStatefulWidget {
 }
 
 class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
+  // A meta da cabeça desvanece enquanto o nome sobe.
+  Widget _fadeWhileMorph(Widget child) {
+    final sc = widget.morphScroll;
+    if (sc == null) return child;
+    final topPad = MediaQuery.paddingOf(context).top;
+    return AnimatedBuilder(
+      animation: sc,
+      child: child,
+      builder: (context, c) {
+        final off = sc.hasClients ? math.max(0.0, sc.offset) : 0.0;
+        return Opacity(opacity: 1 - _heroMorph(off, topPad), child: c);
+      },
+    );
+  }
+
+  Widget _hideWhileMorph(Widget child) {
+    final sc = widget.morphScroll;
+    if (sc == null) return child;
+    final topPad = MediaQuery.paddingOf(context).top;
+    return AnimatedBuilder(
+      animation: sc,
+      child: child,
+      builder: (context, c) {
+        final off = sc.hasClients ? math.max(0.0, sc.offset) : 0.0;
+        return Opacity(opacity: _heroMorph(off, topPad) > 0 ? 0 : 1, child: c);
+      },
+    );
+  }
+
   bool _more = false;
 
   @override
@@ -1910,28 +2036,13 @@ class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
           const SizedBox(height: 14),
         ],
         Row(children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: ShapeDecoration(
-              color: AppTheme.ink,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(22),
-                side: const BorderSide(color: AppTheme.line),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: p.imageUrl == null || p.imageUrl!.isEmpty
-                ? Center(
-                    child: Text(p.name.trim().isEmpty ? '?' : p.name.trim()[0].toUpperCase(),
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: Colors.white)),
-                  )
-                : SizedNetworkImage(p.imageUrl!, fit: BoxFit.cover),
-          ),
+          // O logótipo quadrado 76 (cantos 6 e a sombra das fotos); ao
+          // descer sobe até ao topo preso (a subida desenha-o por cima).
+          _hideWhileMorph(KeyedSubtree(key: widget.logoKey, child: _partnerLogo(p, 76))),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
+              _hideWhileMorph(Row(key: widget.nameKey, children: [
                 Flexible(
                   child: Text(capFirst(p.name),
                       maxLines: 2,
@@ -1940,9 +2051,9 @@ class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
                 ),
                 const SizedBox(width: 4),
                 VerifiedBadge(p),
-              ]),
+              ])),
               if (meta.isNotEmpty)
-                Text(meta, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                _fadeWhileMorph(Text(meta, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted))),
             ]),
           ),
         ]),
