@@ -1,4 +1,5 @@
 import 'choose_menu_sheet.dart' show chooseMenuAndPay;
+import '../../guests/widgets/menu_gifts.dart' show myEventMenusProvider, MyEventMenu;
 import '../../../shared/widgets/venue_map.dart' show VenueMap;
 import '../../../shared/widgets/page_kit.dart';
 import '../../../core/events/event_people.dart';
@@ -890,6 +891,70 @@ class GuestGoingTab extends ConsumerWidget {
           padding: const EdgeInsets.only(top: 12),
           child: Text('E mais ${total - people.length} ${total - people.length == 1 ? 'pessoa' : 'pessoas'}.',
               style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+        ),
+    ]);
+  }
+}
+
+
+/// «O teu menu» no «Para fazer» do convidado (mockup «Convidado com o menu
+/// dado», migração 276): o menu que outra pessoa pagou por ti; tocar abre as
+/// alergias e as bebidas e sobremesas (os extras pagas tu).
+class GuestGivenMenuTodo extends ConsumerWidget {
+  final String eventId;
+  const GuestGivenMenuTodo({super.key, required this.eventId});
+
+  static List<MyEventMenu> given(WidgetRef ref, String eventId) => [
+        for (final m in ref.watch(myEventMenusProvider(eventId)).value ?? const <MyEventMenu>[])
+          if (m.paid && !m.paidByMe) m,
+      ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = given(ref, eventId);
+    if (list.isEmpty) return const SizedBox.shrink();
+    final tables = ref.watch(myEventTablesProvider(eventId)).value ?? const <EventTable>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final m in list)
+        SnappyTap(
+          onTap: () {
+            final t = tables.where((t) => t.bookingId == m.bookingId).firstOrNull;
+            if (t != null) chooseMenuAndPay(context, ref, eventId, t);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(children: [
+              Container(
+                width: 52,
+                height: 52,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(color: AppTheme.inset, borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),
+                child: m.partnerLogo == null ? null : SizedNetworkImage(m.partnerLogo!, fit: BoxFit.cover),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('O teu menu', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  const SizedBox(height: 2),
+                  Row(children: [
+                    Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppTheme.action, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text([if (m.partnerName != null) m.partnerName!, m.menu, 'já pago'].join(', '),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                    ),
+                  ]),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(color: AppTheme.action, borderRadius: BorderRadius.circular(6)),
+                child: const Icon(Hi.chevronRight, size: 18, color: Colors.white),
+              ),
+            ]),
+          ),
         ),
     ]);
   }

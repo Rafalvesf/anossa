@@ -419,8 +419,15 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
       } else {
       // «Para fazer» sempre (regra 2026-11-21): as tarefas, «Está tudo
       // tratado» ou «Aparecem aqui as tuas tarefas».
-      if (going && hasTodo) {
-        body.addAll([KeyedSubtree(key: _todoKey, child: KitCaps(isToday ? 'Para fazer' : 'Para fazer (${tables.where((t) => t.needsAction).length})')), GuestTablesAlerts(eventId: id)]);
+      // O menu que outra pessoa pagou por mim (migração 276) também conta.
+      final givenN = GuestGivenMenuTodo.given(ref, id).length;
+      if (going && (hasTodo || givenN > 0)) {
+        final n = tables.where((t) => t.needsAction).length + givenN;
+        body.addAll([
+          KeyedSubtree(key: _todoKey, child: KitCaps(isToday ? 'Para fazer' : 'Para fazer ($n)')),
+          GuestGivenMenuTodo(eventId: id),
+          GuestTablesAlerts(eventId: id),
+        ]);
       } else if (going && tables.isNotEmpty) {
         body.addAll([KeyedSubtree(key: _todoKey, child: const KitCaps('Para fazer')), const DashAllDone(), GuestTablesAlerts(eventId: id)]);
       } else {

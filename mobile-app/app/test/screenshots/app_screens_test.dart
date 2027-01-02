@@ -11,6 +11,7 @@
 library;
 
 import 'package:copo_dagua_app/shared/hero_icons.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -60,6 +61,8 @@ import 'package:copo_dagua_app/features/partners/screens/partners_list_screen.da
 import 'package:copo_dagua_app/features/invite/screens/rsvp_page_screen.dart';
 import 'package:copo_dagua_app/core/event/menu_style.dart';
 import 'package:copo_dagua_app/main.dart';
+import 'package:copo_dagua_app/features/guests/widgets/menu_gifts.dart';
+import 'package:copo_dagua_app/core/event/panel_request.dart';
 import 'package:copo_dagua_app/shared/widgets/page_header.dart' show AddActionButton;
 
 // ---------------------------------------------------------------- dados
@@ -435,6 +438,15 @@ List<Override> _overrides(AuthState auth) => [
       partnerVenueTablesControllerProvider.overrideWith(_FakeVenueTables.new),
       chatThreadControllerProvider('cv1').overrideWith(() => _FakeChatThread('cv1')),
       partnerChatThreadControllerProvider('cv1').overrideWith(() => _FakePartnerChatThread('cv1')),
+      // Menus por dar (276): 4 pagos sem nome, dois convidados com menu.
+      unnamedMenusProvider.overrideWith((ref, id) async => const [
+            UnnamedMenu('b1', 'Menu Tasca', 'Tasca do Bairro', null, ['c1', 'c2', 'c3']),
+            UnnamedMenu('b1', 'Menu Petiscos', 'Tasca do Bairro', null, ['c4']),
+          ]),
+      eventMenuHoldersProvider.overrideWith((ref, id) async => const {'g0': 'Menu Tasca', 'g1': 'Menu Criança'}),
+      myEventMenusProvider.overrideWith((ref, id) async => const [
+            MyEventMenu('c5', 'b1', 'Menu Criança', 'Tasca do Bairro', null, true, false, 'Rafael'),
+          ]),
       unreadMessagesCountProvider.overrideWith((ref) async => 2),
       partnerUnreadMessagesCountProvider.overrideWith((ref) async => 1),
       coupleBookingsProvider.overrideWith((ref) async => [
@@ -874,6 +886,20 @@ void main() {
           }
         }
       }));
+  // Menus por dar (276): o Resumo, a aba Convidados, «Para quem é?» e o menu dado.
+  testWidgets('61_resumo_menus', (t) => _shoot(t, '61_resumo_menus', couple, '/evento'));
+  testWidgets('61b_convidados_menus', (t) => _shoot(t, '61b_convidados_menus', couple, '/evento', after: (t) async => orgPanelRequest.value = 1));
+  testWidgets('61c_para_quem_e', (t) => _shoot(t, '61c_para_quem_e', couple, '/evento', after: (t) async {
+        // Abre o popup como o «Dar a…» do Menu Tasca (o botão fica por
+        // baixo do «Convidar» fixo na captura).
+        final ctx = t.element(find.byType(Scaffold).first);
+        const menus = [UnnamedMenu('b1', 'Menu Tasca', 'Tasca do Bairro', null, ['c1', 'c2', 'c3'])];
+        unawaited(showGiveMenuSheet(ctx, eventId: 'w1', menuName: 'Menu Tasca', choiceIds: const ['c1'], all: menus, eventName: 'Sofia & Tiago'));
+      }));
+  testWidgets('61d_menu_recebido', (t) => _shoot(t, '61d_menu_recebido', couple, '/menu-recebido',
+      extra: GivenMenuInfo(
+          giver: 'Rafael', menu: 'Menu Criança', event: 'Jantar na Tasca do Bairro', partnerName: 'Tasca do Bairro',
+          date: DateTime(2027, 1, 9), time: '20:30:00', weddingId: 'w1', choiceId: 'c5')));
   // 20‴ Em cima da hora: amanhã, paga-se já (274).
   testWidgets('60d_mesa_resumo_amanha', (t) => _shoot(t, '60d_mesa_resumo_amanha', couple, '/reservar-mesa',
       extra: tableArgs(date: DateTime.now().add(const Duration(days: 1))),

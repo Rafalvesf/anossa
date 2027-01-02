@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/hero_icons.dart';
 import '../../../shared/public_link.dart';
 import '../../../shared/utils_clipboard.dart';
+import '../../../shared/widgets/brand_logos.dart';
 import '../../../shared/widgets/estrela.dart';
 import '../../../shared/widgets/island_sheet.dart';
 import '../../../shared/widgets/section_frame.dart';
@@ -72,6 +73,32 @@ final eventMenuHoldersProvider = FutureProvider.autoDispose.family<Map<String, S
     };
   } catch (_) {
     return const {};
+  }
+});
+
+/// Um menu que tenho neste evento (o «O teu menu, já pago» do convidado).
+class MyEventMenu {
+  final String choiceId;
+  final String bookingId;
+  final String menu;
+  final String? partnerName;
+  final String? partnerLogo;
+  final bool paid;
+  final bool paidByMe;
+  final String? payerName;
+  const MyEventMenu(this.choiceId, this.bookingId, this.menu, this.partnerName, this.partnerLogo, this.paid, this.paidByMe, this.payerName);
+}
+
+final myEventMenusProvider = FutureProvider.autoDispose.family<List<MyEventMenu>, String>((ref, eventId) async {
+  try {
+    final rows = await supabase.rpc('my_event_menus', params: {'p_wedding_id': eventId});
+    return [
+      for (final r in (rows as List).cast<Map<String, dynamic>>())
+        MyEventMenu(r['choice_id'] as String, r['booking_id'] as String, (r['menu'] as String?) ?? 'Menu', r['partner_name'] as String?,
+            r['partner_logo'] as String?, r['paid'] == true, r['paid_by_me'] == true, r['payer_name'] as String?),
+    ];
+  } catch (_) {
+    return const [];
   }
 });
 
@@ -141,14 +168,14 @@ class _UnnamedMenusSectionState extends ConsumerState<UnnamedMenusSection> {
                 Text('${menus[i].qty} por dar', style: _meta13),
               ]),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _Stepper(
               value: (_qty[_key(menus[i])] ?? 1).clamp(1, menus[i].qty),
               max: menus[i].qty,
               label: menus[i].name,
               onChanged: (v) => setState(() => _qty[_key(menus[i])] = v),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             _Btn('Dar a…', small: true, outlined: true, onTap: () => _give(menus, menus[i])),
           ]),
         ),
@@ -402,7 +429,7 @@ class _GiveMenuSheetState extends State<_GiveMenuSheet> {
     final String cta = _picked.isEmpty
         ? (_n == 1 ? 'Escolhe a quem dar' : 'Escolhe a quem dar os $_n')
         : _picked.length == 1
-            ? 'Dar ${_n == 1 ? 'ao' : '1 ao'} ${firstPicked?.name.split(' ').first ?? 'escolhido'}'
+            ? 'Dar a ${firstPicked?.name.split(' ').first ?? 'quem escolheste'}'
             : 'Dar a ${_picked.length} pessoas';
 
     return Padding(
@@ -446,7 +473,7 @@ class _GiveMenuSheetState extends State<_GiveMenuSheet> {
         const Text('NÃO TEM CONTA? ENVIA O LINK', style: _caps),
         const SizedBox(height: 14),
         Row(children: [
-          _Way(Hi.chatBubbleOvalLeft, 'WhatsApp', _whatsapp, color: const Color(0xFF25D366)),
+          _Way(null, 'WhatsApp', _whatsapp, logo: const WhatsAppLogo(size: 26)),
           _Way(_copied ? Hi.check : Hi.documentDuplicate, _copied ? 'Copiado' : 'Copiar link', _copy),
           _Way(Hi.qrCode, 'QR', _qr),
           _Way(Hi.share, 'Mais', _more),
@@ -522,9 +549,9 @@ Future<void> showGroupLinkSheet(BuildContext context, {required List<UnnamedMenu
             const Text('Um link para o grupo.', style: _meta13),
             const SizedBox(height: 18),
             Row(children: [
-              _Way(Hi.chatBubbleOvalLeft, 'WhatsApp',
+              _Way(null, 'WhatsApp',
                   () => launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication),
-                  color: const Color(0xFF25D366)),
+                  logo: const WhatsAppLogo(size: 26)),
               _Way(copied ? Hi.check : Hi.documentDuplicate, copied ? 'Copiado' : 'Copiar link', () async {
                 final ok = await copyText(urls.join('\n'));
                 set(() => copied = ok);
@@ -779,7 +806,7 @@ class _MenuGiftScreenState extends State<MenuGiftScreen> {
                             EstrelaMascot(_error == null ? Estrela.apaixonada : Estrela.triste, size: 120),
                             const SizedBox(height: 24),
                             Text(
-                              _error ?? 'O ${i?.giver ?? 'Alguém'} pagou-te o ${i?.menu ?? 'menu'}',
+                              _error ?? '${i?.giver ?? 'Alguém'} pagou-te o ${i?.menu ?? 'menu'}',
                               style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: _ink, height: 1.15),
                             ),
                             if (_error == null && i != null) ...[
@@ -917,7 +944,7 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         _round(Hi.minus, 'Menos $label', value > 1 ? () => onChanged(value - 1) : null),
         SizedBox(
-          width: 28,
+          width: 22,
           child: Text('$value',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink, fontFeatures: _tab)),
         ),
@@ -926,11 +953,11 @@ class _Stepper extends StatelessWidget {
 }
 
 class _Way extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final VoidCallback onTap;
-  final Color color;
-  const _Way(this.icon, this.label, this.onTap, {this.color = _ink});
+  final Widget? logo;
+  const _Way(this.icon, this.label, this.onTap, {this.logo});
   @override
   Widget build(BuildContext context) => Expanded(
         child: SnappyTap(
@@ -941,7 +968,8 @@ class _Way extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: const BoxDecoration(color: AppTheme.inset, shape: BoxShape.circle),
-              child: Icon(icon, size: 22, color: color),
+              alignment: Alignment.center,
+              child: logo ?? Icon(icon, size: 22, color: _ink),
             ),
             const SizedBox(height: 6),
             Text(label, maxLines: 1, style: const TextStyle(fontSize: 13, color: _ink)),
@@ -968,7 +996,7 @@ class _Btn extends StatelessWidget {
           opacity: onTap == null ? 0.4 : 1,
           child: Container(
             height: small ? 32 : (big ? 52 : 44),
-            padding: EdgeInsets.symmetric(horizontal: small ? 12 : 20),
+            padding: EdgeInsets.symmetric(horizontal: small ? 10 : 20),
             alignment: Alignment.center,
             decoration: ShapeDecoration(
               color: outlined ? Colors.white : AppTheme.action,
