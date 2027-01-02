@@ -29,9 +29,10 @@ antigos ainda falam de pílulas e círculos pretos).
 - **ⓘ em vez de texto a mais** (regra do Rafael, 2027-01-02, mockups 17g, 17h e 17j): as explicações compridas não ficam na página; ao lado do título a que dizem respeito vai o **ⓘ** (Heroicons information-circle de traço, `#57534E` 20, área de toque 44) e tocar abre o popup de sempre com o título 22, a meta 13, as frases 14 e «OK» verde 52. Na página ficam só frases curtas (uma linha).
 - **Ícones de navegação sem círculo:** voltar, sino, carrinho, QR, partilhar,
   coração, ⋯, ☰ e «+» são **o ícone preto 24 sozinho** (área de toque 44).
-  **Sobre uma foto** (regra do Rafael, 2026-12-26, mockups dos painéis): o ícone
+  **Sobre uma foto** (regra do Rafael, 2026-12-26; 2027-01-02: «o verde dos mockups»): o ícone
   branco 24 num **quadrado 36 verde `#4C7758` a 75 %**, cantos 6, sem sombra
-  (`V2RoundButton(onPhoto: true)`), em toda a app e na web.
+  (`V2RoundButton(onPhoto: true)`, `PhotoIconBox`), em toda a app, na web e nos mockups —
+  partilhar, coração, ⋯, grupo, como chegar (também no perfil do parceiro). A seta de voltar não leva o quadrado (fica a ‹ preta sozinha).
 - **Cantos:** fotos com **cantos 6** e a sombra suave (regra do Rafael,
   2026-12-27: cartões, quadrados das listas, fila de fotos dos perfis, logótipos
   quadrados e capas pequenas; as capas a toda a largura e a grelha de fotos do

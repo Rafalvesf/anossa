@@ -400,7 +400,9 @@ class PhotoIconBox extends StatelessWidget {
   final IconData icon;
   const PhotoIconBox(this.icon, {super.key});
 
+  // O verde dos mockups: #4C7758 a 75 % com o ícone branco.
   static const color = Color(0xBF4C7758);
+  static const iconColor = Colors.white;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -408,7 +410,7 @@ class PhotoIconBox extends StatelessWidget {
         height: 36,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-        child: Icon(icon, size: 24, color: Colors.white),
+        child: Icon(icon, size: 24, color: iconColor),
       );
 }
 
