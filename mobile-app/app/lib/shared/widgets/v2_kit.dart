@@ -400,9 +400,9 @@ class PhotoIconBox extends StatelessWidget {
   final IconData icon;
   const PhotoIconBox(this.icon, {super.key});
 
-  // Verde claro (100) com o ícone verde 900 (pedido do Rafael, 2027-01-02).
-  static const color = Color(0xFFE2EDE5);
-  static const iconColor = Color(0xFF263B2D);
+  // O verde dos mockups: #4C7758 a 75 % com o ícone branco.
+  static const color = Color(0xBF4C7758);
+  static const iconColor = Colors.white;
 
   @override
   Widget build(BuildContext context) => Container(
