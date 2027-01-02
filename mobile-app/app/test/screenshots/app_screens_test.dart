@@ -476,7 +476,7 @@ List<Override> _overrides(AuthState auth) => [
       reviewForBookingProvider.overrideWith((ref, id) async => null),
       partnersProvider.overrideWith((ref, slug) async =>
           slug == null ? _partners : _partners.where((p) => p.categorySlugs.contains(slug)).toList()),
-      partnerByIdProvider.overrideWith((ref, id) async => _partners.firstWhere((p) => p.id == id, orElse: () => _partners.first)),
+      partnerByIdProvider.overrideWith((ref, id) async => id == 'pt' ? _tasca : _partners.firstWhere((p) => p.id == id, orElse: () => _partners.first)),
       partnerCategoryOptionsProvider.overrideWith((ref) async => const [
             PartnerCategoryOption(id: '1', label: 'Espaços', slug: 'venue'),
             PartnerCategoryOption(id: '2', label: 'Fotografia', slug: 'photography'),
