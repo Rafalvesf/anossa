@@ -923,6 +923,14 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "274",
     check: { kind: "marker", id: "275" },
   },
+  {
+    file: "276_dar_menus.sql",
+    date: "2027-01-02",
+    title: "Dar os menus pagos sem nome",
+    what: "Quem pagou menus sem nome dá-os a quem segue ou por link (um link por menu, serve uma vez; «Dar os N de uma vez» num só link). Quem recebe passa a convidado do evento, tem um aviso e vê o menu ao abrir a app. «Com menu» / «Sem menu» na aba Convidados e «O teu menu, já pago» no painel do convidado. Corre depois da 275.",
+    after: "275",
+    check: { kind: "marker", id: "276" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";
