@@ -75,10 +75,15 @@ const double _kHeroHeight = 200;
 /// Subida do logótipo e do nome até ao lado da seta (regra 2026-12-27,
 /// «Animação a descer e a subir»): 0 com a página no topo, 1 com o topo
 /// preso. Acompanha o scroll nos últimos 60 px antes de prender.
-double _heroMorph(double offset, double topPad) {
+double _heroMorph(double offset, double topPad, [double? end]) {
+  // Restaurantes (mockup «Parceiros, mapa: o perfil aberto ao descer» e a
+  // animação): a subida vai do topo da página até as abas prenderem.
+  if (end != null) return (offset / math.max(1.0, end)).clamp(0.0, 1.0).toDouble();
   final range = math.max(1.0, _kHeroHeight - (topPad + 68));
   return ((offset - (range - 60)) / 60).clamp(0.0, 1.0).toDouble();
 }
+
+double _unit(double v) => v.clamp(0.0, 1.0).toDouble();
 
 /// O logótipo quadrado do parceiro (cantos 6 e a sombra das fotos).
 Widget _partnerLogo(Partner p, double size) => Container(
@@ -234,6 +239,27 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
   final _headNameKey = GlobalKey();
   final _lockLogoKey = GlobalKey();
   final _lockNameKey = GlobalKey();
+
+  /// Até onde vai a subida nos restaurantes: as abas chegam por baixo da
+  /// caixa do topo preso (56 + 12 + 68). Nos outros, null (os 60 px).
+  double? _morphEnd() {
+    if (!_menusOnlyNow) return null;
+    final topPad = MediaQuery.paddingOf(context).top;
+    final range = math.max(1.0, _kHeroHeight - (topPad + 68));
+    final tabsBox = _tabsKey.currentContext?.findRenderObject() as RenderBox?;
+    final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (tabsBox == null || stackBox == null || !tabsBox.attached || !stackBox.attached) return range + 200;
+    final off = _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
+    final y0 = tabsBox.localToGlobal(Offset.zero, ancestor: stackBox).dy + off;
+    return math.max(range, y0 - (topPad + 136));
+  }
+
+  double _morphNow() {
+    final off = _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
+    return _heroMorph(off, MediaQuery.paddingOf(context).top, _morphEnd());
+  }
+
+  bool _menusOnlyNow = false;
 
   /// Percentagem do sinal deste parceiro (`partner_deposit_pct`, 191): 100
   /// = sem sinal. Lida ao abrir «Reservar».
@@ -472,6 +498,7 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
     // 2026-11-20): com menus por pessoa reserva-se a mesa e cada convidado
     // escolhe o seu depois. No perfil os menus só se veem.
     final menusOnly = perPersonMenus && reserveKindFor(partner.primaryCategorySlug) == ReserveKind.mesa;
+    _menusOnlyNow = menusOnly;
     _eachChooses = menusOnly;
     final portfolio = ref
         .watch(partnerPortfolioForProvider(partner.id))
@@ -808,6 +835,9 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
                   child: _PartnerHeadCard(
                     partner: partner,
                     morphScroll: _scroll,
+                    morph: _morphNow,
+                    fadeGroup: menusOnly,
+                    showAchievements: !menusOnly,
                     logoKey: _headLogoKey,
                     nameKey: _headNameKey,
                     priceBox: PriceBox(defaultBox().$1, defaultBox().$2, outlined: true),
@@ -859,6 +889,12 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
                   if (table != null) _tableBox(table),
                   const SizedBox(height: 18),
                   KeyedSubtree(key: _tabsKey, child: infoTabs()),
+                  // Com o topo preso, a lista desce até 40 abaixo das abas
+                  // (por baixo do esbatido), animado com a subida.
+                  AnimatedBuilder(
+                    animation: _scroll,
+                    builder: (context, _) => SizedBox(height: 28 * _morphNow()),
+                  ),
                   if (_infoTab == 0) ...menusTab,
                   if (_infoTab == 1) ...[...aboutTop, ...placeBlock],
                   if (_infoTab == 2) ...reviewsBlock,
@@ -896,7 +932,10 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
                   left: 0,
                   right: 0,
                   top: pin,
-                  child: ColoredBox(color: Colors.white, child: infoTabs()),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ColoredBox(color: Colors.white, child: infoTabs()),
+                    const IgnorePointer(child: TopFade()),
+                  ]),
                 );
               },
             ),
@@ -919,6 +958,8 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
               overMap: widget.overMap,
               lockLogoKey: _lockLogoKey,
               lockNameKey: _lockNameKey,
+              morph: menusOnly ? _morphNow : null,
+              heartBelow: widget.overMap || menusOnly,
               ownerActions: widget.ownerView ? widget.ownerActions : null,
               onBack: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : context.go('/partners'),
               onShare: () => _share(partner),
@@ -934,7 +975,7 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
                 animation: _scroll,
                 builder: (context, _) {
                   final off = _scroll.hasClients ? math.max(0.0, _scroll.offset) : 0.0;
-                  final t = _heroMorph(off, topPad);
+                  final t = _heroMorph(off, topPad, _morphEnd());
                   if (t <= 0) return const SizedBox.shrink();
                   final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
                   Rect? rectOf(GlobalKey k) {
@@ -947,7 +988,7 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
                   if (fromLogo == null || toLogo == null || fromName == null || toName == null) {
                     return const SizedBox.shrink();
                   }
-                  final e = Curves.easeOut.transform(t);
+                  final e = menusOnly ? t : Curves.easeOut.transform(t);
                   final logo = Rect.lerp(fromLogo, toLogo, e)!;
                   final name = Rect.lerp(fromName, toName, e)!;
                   final fs = 20 + (16 - 20) * e;
@@ -981,7 +1022,7 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
               left: AppTheme.screenMargin,
               right: AppTheme.screenMargin,
               bottom: (bottomPad > 20 ? bottomPad : 20),
-              child: _BottomBar(box: barBox, label: barLabel, onTap: barAction, favorited: widget.overMap ? favorited : null, onFavorite: toggleFavorite),
+              child: _BottomBar(box: barBox, label: barLabel, onTap: barAction, favorited: widget.overMap || menusOnly ? favorited : null, onFavorite: toggleFavorite),
             ),
         ],
       ),
@@ -1708,6 +1749,10 @@ class _PartnerHero extends StatelessWidget {
   final bool overMap;
   final GlobalKey? lockLogoKey;
   final GlobalKey? lockNameKey;
+  /// Restaurantes: a subida toda (0 → 1 até as abas prenderem).
+  final double Function()? morph;
+  /// O coração vai na barra de baixo (mapa e restaurantes, como nos mockups).
+  final bool heartBelow;
 
   /// Modo dono: estes botões no lugar de voltar, partilhar e favorito.
   final List<Widget>? ownerActions;
@@ -1726,6 +1771,8 @@ class _PartnerHero extends StatelessWidget {
     this.overMap = false,
     this.lockLogoKey,
     this.lockNameKey,
+    this.morph,
+    this.heartBelow = false,
     this.ownerActions,
     required this.onBack,
     required this.onShare,
@@ -1744,12 +1791,17 @@ class _PartnerHero extends StatelessWidget {
           final range = math.max(1.0, _kHeroHeight - minH);
           final h = math.max(minH, _kHeroHeight - y);
           double unit(double v) => v.clamp(0.0, 1.0).toDouble();
-          final mini = unit((y - range + 50) / 50);
+          final m = morph?.call();
+          // Restaurantes (mockup da animação): o branco entra ao longo da
+          // subida, a meta do topo no fim e a caixa a seguir à nota.
+          final mini = m ?? unit((y - range + 50) / 50);
           final radius = _bottomRadius * unit((y - range + 60) / 60);
           final collapsed = h <= minH + 0.5;
           // Reduzida (mockup «Topo reduzido», D, 2026-11-22): a barra com o
           // logótipo, o nome e o visto — sobre a foto escurecida (2026-11-23).
           final white = mini;
+          final metaIn = m == null ? mini : unit((m - 0.7) / 0.3);
+          final boxIn = m == null ? white : unit((m - 0.35) / 0.65);
           final corners = BorderRadius.vertical(bottom: Radius.circular(radius));
           final fallback = AppTheme.ink;
 
@@ -1795,6 +1847,17 @@ class _PartnerHero extends StatelessWidget {
                   ),
                 ),
               ),
+              // Restaurantes: as conquistas na capa, em baixo à esquerda
+              // (20 da esquerda, 12 de baixo); somem com a capa ao descer.
+              if (m != null && m < 1)
+                Positioned(
+                  left: AppTheme.screenMargin,
+                  bottom: 12,
+                  child: Opacity(
+                    opacity: 1 - m,
+                    child: AchievementsCorner(partnerId: partner.id, partnerName: capFirst(partner.name), background: Colors.white),
+                  ),
+                ),
               // Os botões ficam sempre no mesmo sítio.
               Positioned(
                 left: AppTheme.screenMargin,
@@ -1849,10 +1912,13 @@ class _PartnerHero extends StatelessWidget {
                                   VerifiedBadge(partner),
                                 ]),
                                 ),
-                                Text(metaLine,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                                Opacity(
+                                  opacity: mini <= 0 ? 0 : (metaIn / mini).clamp(0.0, 1.0),
+                                  child: Text(metaLine,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                                ),
                               ]),
                             ),
                           ]),
@@ -1887,8 +1953,8 @@ class _PartnerHero extends StatelessWidget {
                       label: 'Partilhar',
                       onTap: onShare,
                     ),
-                    if (!overMap) const SizedBox(width: 10),
-                    if (!overMap) _GlassButton(
+                    if (!heartBelow) const SizedBox(width: 10),
+                    if (!heartBelow) _GlassButton(
                       icon: white > 0.5 ? Icon(favorited ? Hi.heart : Hi.heartOutline, size: 24, color: AppTheme.ink) : PhotoIconBox(favorited ? Hi.heart : Hi.heartOutline),
                       label: favorited ? 'Remover dos favoritos' : 'Guardar nos favoritos',
                       onTap: onFavorite,
@@ -1900,11 +1966,11 @@ class _PartnerHero extends StatelessWidget {
           ),
             // Presa (regra 2026-12-27): por baixo, a caixa montada a partir da
             // cabeça (nota, horário, avaliações e «Seguir»), sem sombra.
-            if (white > 0)
+            if (boxIn > 0)
               IgnorePointer(
-                ignoring: white < 1,
+                ignoring: boxIn < 1,
                 child: Opacity(
-                  opacity: white,
+                  opacity: boxIn,
                   child: ColoredBox(
                     color: Colors.white,
                     child: Padding(
@@ -1915,7 +1981,8 @@ class _PartnerHero extends StatelessWidget {
                 ),
               ),
             // Presa: o esbatido por cima do que passa por baixo (2026-12-27).
-            if (collapsed) const TopFade(),
+            // Nos restaurantes o esbatido vai por baixo das abas presas.
+            if (collapsed && m == null) const TopFade(),
           ]);
         },
       );
@@ -1946,12 +2013,21 @@ class _PartnerHeadCard extends ConsumerStatefulWidget {
 
   /// A subida do logótipo e do nome até ao topo preso.
   final ScrollController? morphScroll;
+  final double Function()? morph;
+  /// Restaurantes: a nota, o horário, as fotos e os botões desvanecem no
+  /// início da subida (mockup da animação).
+  final bool fadeGroup;
+  /// Nos restaurantes as conquistas vão na capa (em baixo à esquerda).
+  final bool showAchievements;
   final GlobalKey? logoKey;
   final GlobalKey? nameKey;
 
   const _PartnerHeadCard({
     required this.partner,
     this.morphScroll,
+    this.morph,
+    this.fadeGroup = false,
+    this.showAchievements = true,
     this.logoKey,
     this.nameKey,
     required this.priceBox,
@@ -1980,7 +2056,9 @@ class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
       child: child,
       builder: (context, c) {
         final off = sc.hasClients ? math.max(0.0, sc.offset) : 0.0;
-        return Opacity(opacity: 1 - _heroMorph(off, topPad), child: c);
+        final t = widget.morph != null ? widget.morph!() : _heroMorph(off, topPad);
+        // Restaurantes: a meta sai cedo (m1 do mockup).
+        return Opacity(opacity: widget.fadeGroup ? 1 - _unit(t / 0.3) : 1 - t, child: c);
       },
     );
   }
@@ -1994,7 +2072,21 @@ class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
       child: child,
       builder: (context, c) {
         final off = sc.hasClients ? math.max(0.0, sc.offset) : 0.0;
-        return Opacity(opacity: _heroMorph(off, topPad) > 0 ? 0 : 1, child: c);
+        final t = widget.morph != null ? widget.morph!() : _heroMorph(off, topPad);
+        return Opacity(opacity: t > 0 ? 0 : 1, child: c);
+      },
+    );
+  }
+
+  Widget _groupFade(Widget child) {
+    final sc = widget.morphScroll;
+    if (sc == null || !widget.fadeGroup || widget.morph == null) return child;
+    return AnimatedBuilder(
+      animation: sc,
+      child: child,
+      builder: (context, c) {
+        final o = 1 - _unit(widget.morph!() / 0.25);
+        return IgnorePointer(ignoring: o < 0.05, child: Opacity(opacity: o, child: c));
       },
     );
   }
@@ -2028,7 +2120,7 @@ class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
     final site = (p.websiteUrl ?? '').trim();
     final insta = (p.instagramUrl ?? '').trim().replaceAll('@', '');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (hasAchievements) ...[
+        if (hasAchievements && widget.showAchievements) ...[
           Align(
             alignment: Alignment.centerLeft,
             child: AchievementsCorner(partnerId: p.id, partnerName: capFirst(p.name), background: Colors.white),
@@ -2057,6 +2149,7 @@ class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
             ]),
           ),
         ]),
+        _groupFade(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SizedBox(height: 12),
         // Nota, seguidores e eventos numa linha (no lugar das colunas).
         Text.rich(
@@ -2124,6 +2217,7 @@ class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
         ],
         ...widget.beforeButtons,
         if (widget.buttons != null) ...[const SizedBox(height: 14), widget.buttons!],
+        ])),
       ]);
   }
 }
