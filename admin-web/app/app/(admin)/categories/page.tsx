@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
-import { ToggleSwitch, ShopsSwitch, PilotSegment, NewCategoryButton, RowMenu } from "./category-controls";
+import { ToggleSwitch, ShopsSwitch, ExploreSwitch, PilotSegment, NewCategoryButton, RowMenu } from "./category-controls";
 import type { PartnerCategory } from "@/lib/types";
 import { Card, Empty, PageHeader } from "@/components/ui";
 
@@ -25,7 +25,9 @@ export default async function CategoriesPage() {
   // Lojas (migração 256); sem a coluna, ficam ligadas.
   const { data: settings } = await supabase.from("platform_settings").select("*").eq("id", 1).maybeSingle();
   const shopsOn = (settings as { shops_enabled?: boolean } | null)?.shops_enabled ?? true;
-  const pilotOn = !shopsOn && rows.every((c) => c.is_active === (c.slug === "restaurants"));
+  // Explorar (migração 278); sem a coluna, ligado.
+  const exploreOn = (settings as { explore_enabled?: boolean } | null)?.explore_enabled ?? true;
+  const pilotOn = !shopsOn && !exploreOn && rows.every((c) => c.is_active === (c.slug === "restaurants"));
 
   return (
     <div className="page">
@@ -36,8 +38,8 @@ export default async function CategoriesPage() {
           <p className="pilot-title">{pilotOn ? "Piloto ligado: só restaurantes" : "Tudo ligado"}</p>
           <p className="pilot-sub">
             {pilotOn
-              ? `As outras ${rows.length - 1} categorias e as Lojas estão escondidas na app.`
-              : "Liga só os restaurantes e desliga as outras categorias e as Lojas."}
+              ? `O Explorar, as outras ${rows.length - 1} categorias e as Lojas estão escondidos na app.`
+              : "Liga só os restaurantes e desliga o Explorar, as outras categorias e as Lojas."}
           </p>
         </div>
         <PilotSegment pilotOn={pilotOn} />
@@ -47,7 +49,7 @@ export default async function CategoriesPage() {
         <div className="card-head">
           <div>
             <h2 className="card-title">Na app</h2>
-            <p className="card-sub">{active} {active === 1 ? "ligada" : "ligadas"} de {rows.length}{shopsOn ? ", Lojas ligadas" : ", Lojas desligadas"}</p>
+            <p className="card-sub">{active} {active === 1 ? "ligada" : "ligadas"} de {rows.length}{exploreOn ? ", Explorar ligado" : ", Explorar desligado"}{shopsOn ? ", Lojas ligadas" : ", Lojas desligadas"}</p>
           </div>
           <NewCategoryButton />
         </div>
@@ -58,13 +60,24 @@ export default async function CategoriesPage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Separador Lojas</th>
+                  <th>Separadores</th>
                   <th className="num" />
                   <th>Na app</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
+                <tr>
+                  <td>
+                    <span className="cell-main">Explorar</span>
+                    <span className="cell-sub">Os eventos para descobrir, o 1.º separador da navbar (app e web). Desligado, a app abre nos Parceiros</span>
+                  </td>
+                  <td className="num" />
+                  <td>
+                    <ExploreSwitch isOn={exploreOn} />
+                  </td>
+                  <td />
+                </tr>
                 <tr>
                   <td>
                     <span className="cell-main">Lojas</span>

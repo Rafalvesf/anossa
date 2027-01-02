@@ -102,6 +102,19 @@ export async function toggleShops(isOn: boolean): Promise<CategoryActionState> {
   return { error: null };
 }
 
+// O separador Explorar ligado ou desligado na app e na web — migração 278.
+export async function toggleExplore(isOn: boolean): Promise<CategoryActionState> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("platform_settings")
+    .update({ explore_enabled: !isOn, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) return { error: "Não foi possível mudar o Explorar (a migração 278 já correu?)." };
+  revalidatePath("/categories");
+  return { error: null };
+}
+
 // Piloto só com restaurantes (pedido 2026-12-14): liga «restaurants», desliga
 // as outras categorias e as Lojas. «Ligar tudo» volta a ligar tudo.
 export async function setPilotRestaurants(on: boolean): Promise<CategoryActionState> {
@@ -114,6 +127,12 @@ export async function setPilotRestaurants(on: boolean): Promise<CategoryActionSt
   const c = await supabase
     .from("platform_settings")
     .update({ shops_enabled: !on, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  // O Explorar também sai no piloto (pedido 2027-01-02, migração 278); sem a
+  // coluna, não falha o resto.
+  await supabase
+    .from("platform_settings")
+    .update({ explore_enabled: !on, updated_at: new Date().toISOString() })
     .eq("id", 1);
   revalidatePath("/categories");
   if (a.error || b.error) return { error: "Não foi possível mudar as categorias." };

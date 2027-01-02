@@ -939,6 +939,14 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "275",
     check: { kind: "marker", id: "277" },
   },
+  {
+    file: "278_explorar_desligar.sql",
+    date: "2027-01-02",
+    title: "Ligar e desligar o Explorar",
+    what: "Um interruptor em «Categorias e piloto» para esconder o separador Explorar da app e da web (piloto só com restaurantes): a navbar fica sem ele e quem abria a app lá vai para os Parceiros. O «Só restaurantes» também o desliga. Pode correr já.",
+    after: "256",
+    check: { kind: "marker", id: "278" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";

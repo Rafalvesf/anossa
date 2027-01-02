@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
-import { createCategory, toggleCategory, deleteCategory, toggleShops, setPilotRestaurants, type CategoryActionState } from "./actions";
+import { createCategory, toggleCategory, deleteCategory, toggleShops, toggleExplore, setPilotRestaurants, type CategoryActionState } from "./actions";
 
 const initialState: CategoryActionState = { error: null };
 
@@ -118,6 +118,27 @@ export function ShopsSwitch({ isOn }: { isOn: boolean }) {
         aria-label={isOn ? "Desligar as Lojas" : "Ligar as Lojas"}
         disabled={isPending}
         onClick={() => startTransition(async () => setError((await toggleShops(isOn)).error))}
+      />
+      <span className="muted" style={{ fontSize: 13 }}>{isOn ? "Sim" : "Não"}</span>
+      {error && <span className="form-error">{error}</span>}
+    </span>
+  );
+}
+
+// O separador Explorar da app (migração 278).
+export function ExploreSwitch({ isOn }: { isOn: boolean }) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
+      <button
+        type="button"
+        role="switch"
+        className="switch"
+        aria-checked={isOn}
+        aria-label={isOn ? "Desligar o Explorar" : "Ligar o Explorar"}
+        disabled={isPending}
+        onClick={() => startTransition(async () => setError((await toggleExplore(isOn)).error))}
       />
       <span className="muted" style={{ fontSize: 13 }}>{isOn ? "Sim" : "Não"}</span>
       {error && <span className="form-error">{error}</span>}
