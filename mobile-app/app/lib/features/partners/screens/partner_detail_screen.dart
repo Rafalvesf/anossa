@@ -1970,6 +1970,21 @@ class _PartnerHeadCard extends ConsumerStatefulWidget {
 }
 
 class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
+  // A meta da cabeça desvanece enquanto o nome sobe.
+  Widget _fadeWhileMorph(Widget child) {
+    final sc = widget.morphScroll;
+    if (sc == null) return child;
+    final topPad = MediaQuery.paddingOf(context).top;
+    return AnimatedBuilder(
+      animation: sc,
+      child: child,
+      builder: (context, c) {
+        final off = sc.hasClients ? math.max(0.0, sc.offset) : 0.0;
+        return Opacity(opacity: 1 - _heroMorph(off, topPad), child: c);
+      },
+    );
+  }
+
   Widget _hideWhileMorph(Widget child) {
     final sc = widget.morphScroll;
     if (sc == null) return child;
@@ -2038,7 +2053,7 @@ class _PartnerHeadCardState extends ConsumerState<_PartnerHeadCard> {
                 VerifiedBadge(p),
               ])),
               if (meta.isNotEmpty)
-                Text(meta, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                _fadeWhileMorph(Text(meta, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted))),
             ]),
           ),
         ]),
