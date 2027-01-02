@@ -351,10 +351,11 @@ extension _Morph on DashLockedTop {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         band,
         if (h != null) ...[
-          // A caixa: transparente no começo (vê-se o cartão verdadeiro por
-          // dentro), fica branca com a linha fina e o conteúdo da caixa do dia.
+          // A caixa: prende-se no sítio do cartão, já com a caixa do dia em
+          // cima, e encolhe com o dedo até aos 56 (sem imagens por cima umas
+          // das outras).
           ColoredBox(
-            color: Colors.white.withValues(alpha: p),
+            color: Colors.white,
             child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenMargin),
             child: SizedBox(
@@ -365,9 +366,9 @@ extension _Morph on DashLockedTop {
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: p),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: AppTheme.line.withValues(alpha: p)),
+                      border: Border.all(color: AppTheme.line),
                     ),
                   ),
                 ),
@@ -376,13 +377,13 @@ extension _Morph on DashLockedTop {
                   right: 0,
                   top: 0,
                   height: boxH,
-                  child: Opacity(opacity: Curves.easeIn.transform(p), child: _DayBox(data: data, bare: true)),
+                  child: _DayBox(data: data, bare: true),
                 ),
               ]),
             ),
           ),
           ),
-          ColoredBox(color: Colors.white.withValues(alpha: p), child: const SizedBox(height: 12)),
+          const ColoredBox(color: Colors.white, child: SizedBox(height: 12)),
           if (pinTabs) ...[
             ColoredBox(
               color: Colors.white,
