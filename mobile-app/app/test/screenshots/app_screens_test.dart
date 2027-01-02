@@ -888,6 +888,18 @@ void main() {
       }));
   // Menus por dar (276): o Resumo, a aba Convidados, «Para quem é?» e o menu dado.
   testWidgets('61_resumo_menus', (t) => _shoot(t, '61_resumo_menus', couple, '/evento'));
+  // Topo preso ao descer (a meio e preso): painel e perfil do parceiro.
+  Future<void> Function(WidgetTester) scrollBy(double dy) => (t) async {
+        final s = find.byType(Scrollable).first;
+        await t.drag(s, Offset(0, -dy), warnIfMissed: false);
+        for (var i = 0; i < 6; i++) {
+          await t.pump(const Duration(milliseconds: 60));
+        }
+      };
+  testWidgets('62a_painel_desce_meio', (t) => _shoot(t, '62a_painel_desce_meio', couple, '/evento', after: scrollBy(120), settle: false));
+  testWidgets('62b_painel_preso', (t) => _shoot(t, '62b_painel_preso', couple, '/evento', after: scrollBy(520), settle: false));
+  testWidgets('62c_parceiro_desce_meio', (t) => _shoot(t, '62c_parceiro_desce_meio', couple, '/parceiro/${_partners.first.id}', extra: _partners.first, after: scrollBy(140), settle: false));
+  testWidgets('62d_parceiro_preso', (t) => _shoot(t, '62d_parceiro_preso', couple, '/parceiro/${_partners.first.id}', extra: _partners.first, after: scrollBy(620), settle: false));
   testWidgets('61b_convidados_menus', (t) => _shoot(t, '61b_convidados_menus', couple, '/evento', after: (t) async => orgPanelRequest.value = 1));
   testWidgets('61c_para_quem_e', (t) => _shoot(t, '61c_para_quem_e', couple, '/evento', after: (t) async {
         // Abre o popup como o «Dar a…» do Menu Tasca (o botão fica por
