@@ -1,4 +1,3 @@
-import 'dart:async';
 // Capturas de todos os ecrãs da app (casal, parceiro, convidado) com
 // dados de exemplo, num ecrã de telemóvel 390×844. Não faz parte da
 // suite normal: só corre com
@@ -12,6 +11,7 @@ import 'dart:async';
 library;
 
 import 'package:copo_dagua_app/shared/hero_icons.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
