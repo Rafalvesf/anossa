@@ -3,6 +3,7 @@ import '../../../core/event/panel_request.dart';
 import '../../budget/screens/budget_screen.dart' show openAddExpense, showBudgetCeilingSheet;
 import '../../bookings/widgets/service_preferences_frame.dart' show servicePreferencesProvider, openServicePreference;
 import '../../../core/budget/budget_controller.dart' show budgetControllerProvider;
+import '../../guests/widgets/menu_gifts.dart';
 import '../../guests/widgets/invite_sheet.dart' show openInvite;
 import '../../guests/widgets/guest_sheet.dart' show showGuestSheet, confirmRemoveGuest;
 import '../../partner_profile/menus/menu_kit.dart' show SwipeRow;
@@ -3074,7 +3075,11 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
     return parts.isEmpty ? g.group : parts.join(', ');
   }
 
-  Widget _row(Guest g) {
+  Widget _row(Guest g, {Map<String, String>? menus}) {
+    // «Com menu» / «Sem menu» em quem vai, quando o evento tem menus por
+    // pessoa (mockup «Organizador, Convidados», 2026-12-27).
+    final menu = menus?[g.id];
+    final showMenu = menus != null && g.rsvpStatus == RsvpStatus.confirmed;
     final Widget trailing = switch (g.rsvpStatus) {
       RsvpStatus.pending => g.inviteSentAt == null
           ? const SoftPill('Por enviar', SoftTone.info)
@@ -3099,9 +3104,22 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-              Text(_meta(g), maxLines: 1, overflow: TextOverflow.ellipsis,
+              Row(children: [
+                Flexible(
+                  child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                ),
+                if (showMenu) ...[
+                  const SizedBox(width: 8),
+                  menu != null ? const SoftPill('Com menu', SoftTone.green) : const SoftPill('Sem menu', SoftTone.pending),
+                ],
+              ]),
+              Text(
+                  showMenu
+                      ? (menu ?? 'Ainda sem menu')
+                      : _meta(g),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
             ]),
           ),
@@ -3173,6 +3191,11 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
     final declined = guests.where((g) => g.rsvpStatus == RsvpStatus.declined).toList();
     final requests = ref.watch(joinRequestsProvider(widget.eventId)).value ?? const <JoinRequest>[];
     final q = _search.text.trim().toLowerCase();
+    // Menus por pessoa (migração 276): quem já tem menu.
+    final holders = ref.watch(eventMenuHoldersProvider(widget.eventId)).value ?? const <String, String>{};
+    final unnamed = ref.watch(unnamedMenusProvider(widget.eventId)).value ?? const <UnnamedMenu>[];
+    final menus = holders.isEmpty && unnamed.isEmpty ? null : holders;
+    final eventName = ref.watch(eventControllerProvider).event?.displayNames ?? 'jantar';
 
     final head = <Widget>[
       const SizedBox(height: 14),
@@ -3208,6 +3231,7 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...head,
+      UnnamedMenusSection(eventId: widget.eventId, eventName: eventName),
       if (requests.isNotEmpty)
         SectionFrame(title: 'Pedidos para entrar (${requests.length})', children: [
           ..._withLines([
@@ -3253,7 +3277,7 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
         ]),
       if (going.isNotEmpty)
         SectionFrame(title: 'Vão (${going.length})', children: [
-          ..._withLines([for (final g in going.take(5)) _row(g)]),
+          ..._withLines([for (final g in going.take(5)) _row(g, menus: menus)]),
           if (going.length > 5) _two('Ver os ${going.length}', () => setState(() => _filter = 1), 'Ver lista', () => context.push('/guests')),
         ]),
       if (declined.isNotEmpty)

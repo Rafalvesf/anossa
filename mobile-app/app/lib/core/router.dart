@@ -36,6 +36,7 @@ import '../features/bookings/screens/couple_booking_detail_screen.dart' deferred
 import '../features/bookings/screens/couple_bookings_screen.dart' deferred as l5;
 import '../features/reviews/review_screen.dart' deferred as lrev;
 import '../features/favorites/favorites_screen.dart' deferred as lfav;
+import '../features/guests/widgets/menu_gifts.dart' deferred as lmgift;
 import '../features/map/places_map_screen.dart' deferred as lmap;
 import '../features/guest_home/screens/guest_booking_screen.dart' deferred as lgbook;
 import '../features/partners/screens/table_choose_screen.dart' deferred as ltable;
@@ -189,6 +190,10 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // Link "Convidar o teu par" (079) — também público.
       if (location.startsWith('/juntar/')) return null;
+
+      // Menu pago oferecido por link (migração 276) — público: mostra o
+      // menu e pede para entrar só ao ficar com ele.
+      if (location.startsWith('/menu/')) return null;
 
       // Termos e Política de Privacidade — públicos (abrem do registo).
       if (location == '/termos' || location == '/privacidade' || location == '/apagar-conta') return null;
@@ -489,6 +494,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Evento público aberto por link partilhado (2026-11).
       // Envelopes recebidos (migração 156).
       GoRoute(path: '/envelopes', builder: (context, state) =>lazyPage([l24.loadLibrary], () =>  l24.EnvelopesScreen())),
+      // Menus por dar (migração 276): o link do menu e o menu dado ao abrir a app.
+      GoRoute(path: '/menu/:token', builder: (context, state) => lazyPage([lmgift.loadLibrary], () => lmgift.MenuGiftScreen(token: state.pathParameters['token']!))),
+      GoRoute(
+        path: '/menu-recebido',
+        redirect: (context, state) => state.extra == null ? '/meus-eventos' : null,
+        builder: (context, state) => lazyPage([lmgift.loadLibrary], () => lmgift.MenuGiftScreen(received: state.extra as dynamic)),
+      ),
       GoRoute(path: '/p/:code', builder: (context, state) =>lazyPage([l23.loadLibrary], () =>  l23.PartnerInviteScreen(code: state.pathParameters['code']!))),
       GoRoute(
           path: '/parceiro/:id',
@@ -998,7 +1010,7 @@ Future<void> preloadDeferredPages() async {
   LazyPage.markLoaded(_deferredPages);
 }
 
-List<Future<void> Function()> get _deferredPages => <Future<void> Function()>[ltable.loadLibrary, lgbook.loadLibrary, lreceipt.loadLibrary, lrev.loadLibrary, lmap.loadLibrary, lfav.loadLibrary, l1.loadLibrary, l2.loadLibrary, l3.loadLibrary, l4.loadLibrary, l5.loadLibrary, l6.loadLibrary, l7.loadLibrary, l8.loadLibrary, l9.loadLibrary, l10.loadLibrary, l11.loadLibrary, l12.loadLibrary, l13.loadLibrary, l15.loadLibrary, l16.loadLibrary, l17.loadLibrary, l18.loadLibrary, l20.loadLibrary, l21.loadLibrary, l22.loadLibrary, l23.loadLibrary, l24.loadLibrary, l25.loadLibrary, l26.loadLibrary, l27.loadLibrary, l28.loadLibrary, l30.loadLibrary, l31.loadLibrary, l32.loadLibrary, l33.loadLibrary, l34.loadLibrary, l35.loadLibrary, l36.loadLibrary, l37.loadLibrary, l38.loadLibrary, l40.loadLibrary, l41.loadLibrary, l42.loadLibrary, l43.loadLibrary, l44.loadLibrary, l45.loadLibrary, l46.loadLibrary, l47.loadLibrary, l48.loadLibrary, l49.loadLibrary, l50.loadLibrary, l51.loadLibrary, l52.loadLibrary, l53.loadLibrary, l54.loadLibrary, l55.loadLibrary, l56.loadLibrary, l57.loadLibrary, l58.loadLibrary, l59.loadLibrary, l60.loadLibrary, l61.loadLibrary, l62.loadLibrary,
+List<Future<void> Function()> get _deferredPages => <Future<void> Function()>[ltable.loadLibrary, lmgift.loadLibrary, lgbook.loadLibrary, lreceipt.loadLibrary, lrev.loadLibrary, lmap.loadLibrary, lfav.loadLibrary, l1.loadLibrary, l2.loadLibrary, l3.loadLibrary, l4.loadLibrary, l5.loadLibrary, l6.loadLibrary, l7.loadLibrary, l8.loadLibrary, l9.loadLibrary, l10.loadLibrary, l11.loadLibrary, l12.loadLibrary, l13.loadLibrary, l15.loadLibrary, l16.loadLibrary, l17.loadLibrary, l18.loadLibrary, l20.loadLibrary, l21.loadLibrary, l22.loadLibrary, l23.loadLibrary, l24.loadLibrary, l25.loadLibrary, l26.loadLibrary, l27.loadLibrary, l28.loadLibrary, l30.loadLibrary, l31.loadLibrary, l32.loadLibrary, l33.loadLibrary, l34.loadLibrary, l35.loadLibrary, l36.loadLibrary, l37.loadLibrary, l38.loadLibrary, l40.loadLibrary, l41.loadLibrary, l42.loadLibrary, l43.loadLibrary, l44.loadLibrary, l45.loadLibrary, l46.loadLibrary, l47.loadLibrary, l48.loadLibrary, l49.loadLibrary, l50.loadLibrary, l51.loadLibrary, l52.loadLibrary, l53.loadLibrary, l54.loadLibrary, l55.loadLibrary, l56.loadLibrary, l57.loadLibrary, l58.loadLibrary, l59.loadLibrary, l60.loadLibrary, l61.loadLibrary, l62.loadLibrary,
   // 2026-11-24: estes ficavam de fora e só se iam buscar ao abrir (eram os
   // «outros sítios» onde aparecia «Não foi possível abrir»). Um teste
   // (test/core/deferred_pages_test.dart) garante que nenhum fica de fora.
