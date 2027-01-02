@@ -13,6 +13,7 @@ import '../../../core/supabase/supabase_config.dart';
 import '../../../core/table/table_draft.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/guest_home/menu_prepick.dart' show clearMenuPrepick;
+import '../../../shared/widgets/top_photo_row.dart';
 import '../../../shared/money.dart';
 import '../../../shared/widgets/app_progress.dart' show AppProgressBar;
 import '../../../shared/widgets/estrela.dart';
@@ -265,22 +266,21 @@ class _TableChooseScreenState extends ConsumerState<TableChooseScreen> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-        child: Row(children: [
-          _Photo(url: p.imageUrl, size: 52),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.name, style: _name16),
-              const SizedBox(height: 2),
-              Text(_includesLine(p), maxLines: 2, overflow: TextOverflow.ellipsis, style: _meta13),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(_eur(TableDraft.menuPrice(p, d.isGroup)), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink)),
-            const Text('por pessoa', style: _meta13),
+        child: TopPhotoRow(
+          photo: _Photo(url: p.imageUrl, size: 52),
+          body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(p.name, style: _name16),
+            const SizedBox(height: 2),
+            Text(_includesLine(p), maxLines: 2, overflow: TextOverflow.ellipsis, style: _meta13),
           ]),
-        ]),
+          trailing: [
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(_eur(TableDraft.menuPrice(p, d.isGroup)), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink)),
+              const Text('por pessoa', style: _meta13),
+            ]),
+          ],
+        ),
       ),
       if (sections.isNotEmpty) ...[
         const SizedBox(height: 16),
@@ -999,19 +999,15 @@ class _ExtraLine extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(border: first ? null : const Border(top: BorderSide(color: AppTheme.line))),
-        child: Row(children: [
-          _Photo(url: extra.imageUrl, size: 40),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(extra.name, style: _name16),
-              const SizedBox(height: 2),
-              Text(sub, style: _meta13),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          trailing,
-        ]),
+        child: TopPhotoRow(
+          photo: _Photo(url: extra.imageUrl, size: 40),
+          body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(extra.name, style: _name16),
+            const SizedBox(height: 2),
+            Text(sub, style: _meta13),
+          ]),
+          trailing: [const SizedBox(width: 8), trailing],
+        ),
       );
 }
 
