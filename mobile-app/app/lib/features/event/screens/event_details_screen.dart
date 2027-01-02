@@ -267,6 +267,7 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
                     tabs: tabs,
                     selected: sel,
                     tabsKey: _locked.tabsKey,
+                    cardKey: _locked.cardKey,
                     onSelect: (i) => _locked.select.value = i,
                     actions: [
                       DashLockedAction(Hi.share, 'Partilhar o convite', () => shareEventInvite(context, event)),
@@ -2845,7 +2846,9 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
         : <Widget>[
             // Topo, proposta A (pedido 2026-12-14): o cartão com o dia, o
             // local, o «Faltam» e os convidados.
-            DashTopCard(
+            KeyedSubtree(
+              key: widget.locked?.cardKey,
+              child: DashTopCard(
               date: w.eventDate,
               time: info?.ceremonyTime,
               place: w.venue?.isNotEmpty == true ? w.venue : w.location,
@@ -2857,6 +2860,7 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
               onChange: onChange,
               changeLabel: change,
               changeFilled: filled,
+            ),
             ),
           ];
     final showProgram = !isPast;

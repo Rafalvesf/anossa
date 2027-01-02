@@ -897,6 +897,7 @@ void main() {
         }
       };
   testWidgets('62a_painel_desce_meio', (t) => _shoot(t, '62a_painel_desce_meio', couple, '/evento', after: scrollBy(120), settle: false));
+  testWidgets('62a2_painel_desce_caixa', (t) => _shoot(t, '62a2_painel_desce_caixa', couple, '/evento', after: scrollBy(215), settle: false));
   testWidgets('62b_painel_preso', (t) => _shoot(t, '62b_painel_preso', couple, '/evento', after: scrollBy(520), settle: false));
   testWidgets('62c_parceiro_desce_meio', (t) => _shoot(t, '62c_parceiro_desce_meio', couple, '/parceiro/${_partners.first.id}', extra: _partners.first, after: scrollBy(140), settle: false));
   testWidgets('62d_parceiro_preso', (t) => _shoot(t, '62d_parceiro_preso', couple, '/parceiro/${_partners.first.id}', extra: _partners.first, after: scrollBy(620), settle: false));
@@ -983,6 +984,8 @@ void main() {
   ]) {
     testWidgets(name, (t) => _shoot(t, name, guest, path));
   }
+  testWidgets('62e_convidado_desce_caixa', (t) => _shoot(t, '62e_convidado_desce_caixa', guest, '/guest-home', after: scrollBy(215), settle: false));
+  testWidgets('62f_convidado_preso', (t) => _shoot(t, '62f_convidado_preso', guest, '/guest-home', after: scrollBy(520), settle: false));
   for (var i = 0; i < 5; i++) {
     testWidgets('55 convidado onboarding ${i + 1}', (t) => _shoot(
           t,
