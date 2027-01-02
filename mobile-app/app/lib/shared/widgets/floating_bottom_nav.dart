@@ -12,6 +12,7 @@ import 'first_run_tour.dart';
 import 'floating_filter_bar.dart' show ConnectedFilterNav;
 import '../../core/event/menu_style.dart';
 import 'press_scale.dart';
+import '../../core/platform/maintenance_controller.dart';
 
 enum AppTab { home, partners, chat, event, events, mine }
 
@@ -49,6 +50,8 @@ class FloatingBottomNav extends ConsumerWidget {
   Widget _buildNav(BuildContext context, WidgetRef ref) {
     // A navbar acompanha a cor escolhida em "Aparência do menu" (098).
     final menuColor = ref.watch(currentMenuStyleProvider).color;
+    // Explorar desligado no admin (piloto só com restaurantes, migração 278).
+    final exploreOn = ref.watch(maintenanceControllerProvider.select((m) => m.exploreOn));
     final unreadCount = ref
         .watch(unreadMessagesCountProvider)
         .maybeWhen(data: (count) => count, orElse: () => 0);
@@ -80,7 +83,7 @@ class FloatingBottomNav extends ConsumerWidget {
               // Eventos (2026-11): os meus eventos + eventos públicos.
               // Trocado com Parceiros (2026-11-16): Eventos passou para a
               // esquerda e Parceiros para o seu lugar.
-              Flexible(
+              if (exploreOn) Flexible(
                 flex: 8,
                 child: _NavIcon(
                 icon: Hi.globeEuropeAfrica,

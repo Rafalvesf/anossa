@@ -298,6 +298,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           if (location == '/partner-home' && role != UserRole.partner) return homeForRole;
           if (location == '/guest-home' && role != UserRole.guest) return homeForRole;
           if (location == '/eventos' && role == UserRole.partner) return homeForRole;
+          // Explorar desligado no admin (migração 278): vai aos Parceiros.
+          if (location == '/eventos' &&
+              state.uri.queryParameters['tab'] != 'meus' &&
+              !ref.read(maintenanceControllerProvider).exploreOn) {
+            return '/partners';
+          }
           // Parceiro sem perfil do negócio (fluxo novo, 2026-11-27): logo
           // depois de entrar faz os 3 passos (nome e o que faz, onde, foto)
           // antes de usar a app. Depois de criado, `/partner-setup` mostra

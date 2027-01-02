@@ -10,7 +10,12 @@ class MaintenanceState {
   /// Convidados (migração 109, parte 5 — pedido 2026-10-20).
   final bool guest;
 
-  const MaintenanceState({this.couple = false, this.partner = false, this.guest = false});
+  /// O separador Explorar (migração 278, pedido 2027-01-02: «no admin, uma
+  /// secção para desligar a aba Explorar», piloto só com restaurantes).
+  /// Desligado, a navbar não o mostra e quem lá chegava vai aos Parceiros.
+  final bool exploreOn;
+
+  const MaintenanceState({this.couple = false, this.partner = false, this.guest = false, this.exploreOn = true});
 }
 
 /// Liga-se a `platform_settings.maintenance_mode_couple`/
@@ -48,6 +53,7 @@ class MaintenanceController extends Notifier<MaintenanceState> {
         couple: row['maintenance_mode_couple'] as bool? ?? false,
         partner: row['maintenance_mode_partner'] as bool? ?? false,
         guest: row['maintenance_mode_guest'] as bool? ?? false,
+        exploreOn: row['explore_enabled'] as bool? ?? true,
       );
     } catch (_) {
       // Falha aberto — ver nota na classe.
