@@ -327,8 +327,13 @@ extension _Morph on DashLockedTop {
   Widget _morph(BuildContext context, Rect card, double topPad, bool reduce) {
     const boxH = 56.0;
     final target = topPad + 8 + 52 + 12;
-    // A barra aparece nos 90 px antes de o cartão lá chegar.
-    var e = (1 - (card.top - target) / 90).clamp(0.0, 1.0).toDouble();
+    // A barra aparece enquanto o cartão sobe até lá: 0 com a página no topo
+    // (sem nada por cima da capa), 1 quando o cartão chega à barra.
+    final y = scroll.safeOffset;
+    final startDist = (card.top - target + y).clamp(1.0, double.infinity).toDouble();
+    var e = y <= 0 ? 0.0 : (y / startDist).clamp(0.0, 1.0).toDouble();
+    // A primeira metade do caminho fica só a capa.
+    e = ((e - 0.4) / 0.6).clamp(0.0, 1.0).toDouble();
     final d = (target - card.top).clamp(0.0, double.infinity).toDouble();
     final span = (card.height - boxH).clamp(1.0, double.infinity).toDouble();
     var p = (d / span).clamp(0.0, 1.0).toDouble();
