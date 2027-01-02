@@ -1,3 +1,4 @@
+import 'dart:async';
 // Capturas de todos os ecrãs da app (casal, parceiro, convidado) com
 // dados de exemplo, num ecrã de telemóvel 390×844. Não faz parte da
 // suite normal: só corre com
@@ -889,11 +890,11 @@ void main() {
   testWidgets('61_resumo_menus', (t) => _shoot(t, '61_resumo_menus', couple, '/evento'));
   testWidgets('61b_convidados_menus', (t) => _shoot(t, '61b_convidados_menus', couple, '/evento', after: (t) async => orgPanelRequest.value = 1));
   testWidgets('61c_para_quem_e', (t) => _shoot(t, '61c_para_quem_e', couple, '/evento', after: (t) async {
-        orgPanelRequest.value = 1;
-        for (var i = 0; i < 6; i++) {
-          await t.pump(const Duration(milliseconds: 120));
-        }
-        await _tapText('Dar a…')(t);
+        // Abre o popup como o «Dar a…» do Menu Tasca (o botão fica por
+        // baixo do «Convidar» fixo na captura).
+        final ctx = t.element(find.byType(Scaffold).first);
+        const menus = [UnnamedMenu('b1', 'Menu Tasca', 'Tasca do Bairro', null, ['c1', 'c2', 'c3'])];
+        unawaited(showGiveMenuSheet(ctx, eventId: 'w1', menuName: 'Menu Tasca', choiceIds: const ['c1'], all: menus, eventName: 'Sofia & Tiago'));
       }));
   testWidgets('61d_menu_recebido', (t) => _shoot(t, '61d_menu_recebido', couple, '/menu-recebido',
       extra: GivenMenuInfo(

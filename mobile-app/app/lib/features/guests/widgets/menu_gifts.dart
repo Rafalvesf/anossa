@@ -168,14 +168,14 @@ class _UnnamedMenusSectionState extends ConsumerState<UnnamedMenusSection> {
                 Text('${menus[i].qty} por dar', style: _meta13),
               ]),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _Stepper(
               value: (_qty[_key(menus[i])] ?? 1).clamp(1, menus[i].qty),
               max: menus[i].qty,
               label: menus[i].name,
               onChanged: (v) => setState(() => _qty[_key(menus[i])] = v),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             _Btn('Dar a…', small: true, outlined: true, onTap: () => _give(menus, menus[i])),
           ]),
         ),
@@ -944,7 +944,7 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         _round(Hi.minus, 'Menos $label', value > 1 ? () => onChanged(value - 1) : null),
         SizedBox(
-          width: 28,
+          width: 22,
           child: Text('$value',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink, fontFeatures: _tab)),
         ),
@@ -996,7 +996,7 @@ class _Btn extends StatelessWidget {
           opacity: onTap == null ? 0.4 : 1,
           child: Container(
             height: small ? 32 : (big ? 52 : 44),
-            padding: EdgeInsets.symmetric(horizontal: small ? 12 : 20),
+            padding: EdgeInsets.symmetric(horizontal: small ? 10 : 20),
             alignment: Alignment.center,
             decoration: ShapeDecoration(
               color: outlined ? Colors.white : AppTheme.action,
