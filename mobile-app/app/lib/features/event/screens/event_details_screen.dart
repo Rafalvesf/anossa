@@ -2788,7 +2788,10 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
                 : '${n[0]} e mais ${n.length - 1}';
     String lowerFirst(String t) => t.isEmpty ? t : t[0].toLowerCase() + t.substring(1);
     final payCards = tasks.whereType<PayAlertCard>().toList();
-    final todoCount = payCards.length + proposals.length + requests.length;
+    // Menus pagos sem nome (migração 276): «Dar N menus».
+    final unnamed = ref.watch(unnamedMenusProvider(w.id)).value ?? const <UnnamedMenu>[];
+    final unnamedN = unnamed.fold<int>(0, (n, m) => n + m.qty);
+    final todoCount = payCards.length + proposals.length + requests.length + (unnamedN > 0 ? 1 : 0);
     final payWhen = PayAlertCard.dueLabel(payDue);
     final todo = <Widget>[
       if (payCards.isNotEmpty)
@@ -2816,6 +2819,17 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
           faces: [for (final r in requests.take(3)) V2Avatar(r.name, size: 36)],
           title: requests.length == 1 ? '1 pedido para entrar' : '${requests.length} pedidos para entrar',
           sub: names([for (final r in requests) r.name]),
+          dot: const Color(0xFF3E5A7A),
+          onTap: () => setState(() => _tab = 1),
+        ),
+      if (unnamedN > 0)
+        _TodoGroupRow(
+          faces: [for (final m in unnamed.take(1)) _SqThumb(m.partnerLogo, m.partnerName ?? m.name, size: 36)],
+          title: unnamedN == 1 ? 'Dar 1 menu' : 'Dar $unnamedN menus',
+          sub: [
+            if (unnamed.first.partnerName != null) unnamed.first.partnerName!,
+            unnamedN == 1 ? '1 já pago sem nome' : '$unnamedN já pagos sem nome',
+          ].join(', '),
           dot: const Color(0xFF3E5A7A),
           onTap: () => setState(() => _tab = 1),
         ),
@@ -3223,7 +3237,7 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
             child: Text('Ninguém com esse nome.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
           )
         else
-          ..._withLines([for (final g in list.take(40)) _row(g)]),
+          ..._withLines([for (final g in list.take(40)) _row(g, menus: menus)]),
         if (list.length > 40) _two('Ver todos (${list.length})', () => context.push('/guests'), 'Convidar', () => openInvite(context)),
         const SizedBox(height: 72),
       ]);
@@ -3269,16 +3283,16 @@ class _OrgGuestsState extends ConsumerState<_OrgGuests> {
               onTap: () => context.push('/guests/pedidos'),
             ),
         ]),
+      if (going.isNotEmpty)
+        SectionFrame(title: 'Vão (${going.length})', children: [
+          ..._withLines([for (final g in going.take(5)) _row(g, menus: menus)]),
+          if (going.length > 5) _two('Ver os ${going.length}', () => setState(() => _filter = 1), 'Ver lista', () => context.push('/guests')),
+        ]),
       if (pending.isNotEmpty)
         SectionFrame(title: 'Por responder (${pending.length})', children: [
           ..._withLines([for (final g in pending.take(5)) _row(g)]),
           _two('Lembrar os ${pending.length}', () => _openRemind(context, ref), 'Ver os ${pending.length}',
               () => setState(() => _filter = 2)),
-        ]),
-      if (going.isNotEmpty)
-        SectionFrame(title: 'Vão (${going.length})', children: [
-          ..._withLines([for (final g in going.take(5)) _row(g, menus: menus)]),
-          if (going.length > 5) _two('Ver os ${going.length}', () => setState(() => _filter = 1), 'Ver lista', () => context.push('/guests')),
         ]),
       if (declined.isNotEmpty)
         SectionFrame(title: 'Não vão (${declined.length})', children: [
@@ -3343,6 +3357,11 @@ class _OrgNumbers extends ConsumerWidget {
     add('Reservas', '$reserved', bookings.isEmpty
         ? 'ainda sem parceiros'
         : [reserved == 1 ? 'reservada' : 'reservadas', if (others > 0) '$others por fechar'].join(', '), '/bookings');
+    // Menus pagos sem nome (migração 276, mockup «Organizador, Resumo»).
+    final unnamedN = (ref.watch(unnamedMenusProvider(w.id)).value ?? const <UnnamedMenu>[]).fold<int>(0, (n, m) => n + m.qty);
+    if (unnamedN > 0) {
+      tiles.add(_OrgTile(label: 'Menus', value: '$unnamedN', sub: 'por dar', onTap: () => orgPanelRequest.value = 1));
+    }
     // Mesas: só num espaço com mesas separadas, e com mais de uma mesa.
     if (seating.hasVenue && seating.venueTypes.isNotEmpty && seating.tables.length > 1) {
       final seated = seating.tables.fold<int>(0, (n, t) => n + t.guestIds.length);
