@@ -1,4 +1,5 @@
 import 'package:copo_dagua_app/shared/widgets/top_fade.dart';
+import '../../../shared/widgets/top_photo_row.dart';
 import '../../../shared/widgets/opening_hours.dart' show OpeningHoursSection, OpeningHoursInline, partnerOpeningHoursProvider;
 import 'dart:math' as math;
 import 'package:copo_dagua_app/shared/hero_icons.dart';
@@ -2081,19 +2082,18 @@ class _PackageRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             ],
-            // Foto do menu (259): quadrado reto 52 ao lado do nome.
-            if (p.imageUrl != null) ...[
-              SizedBox(width: 52, height: 52, child: SizedNetworkImage(p.imageUrl!, fit: BoxFit.cover)),
-              const SizedBox(width: 12),
-            ],
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
-                ],
-              ]),
+              // Foto do menu (259): quadrado 52 ao lado do nome, ao topo da
+              // primeira linha (regra 2027-01-02).
+              child: p.imageUrl == null
+                  ? _pkgBody(p, meta)
+                  : TopPhotoRow(
+                      photo: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(width: 52, height: 52, child: SizedNetworkImage(p.imageUrl!, fit: BoxFit.cover)),
+                      ),
+                      body: _pkgBody(p, meta),
+                    ),
             ),
             const SizedBox(width: 12),
             Text(price, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
@@ -2103,6 +2103,14 @@ class _PackageRow extends StatelessWidget {
     );
   }
 }
+
+Widget _pkgBody(ServicePackage p, String meta) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+      if (meta.isNotEmpty) ...[
+        const SizedBox(height: 2),
+        Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+      ],
+    ]);
 
 /// «Quanto pode custar» de quem só trabalha por orçamento: o valor de
 /// referência que o parceiro indica (40), para que é (migração 203) e a
@@ -2207,18 +2215,29 @@ class _ExtraInfoRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(border: first ? null : const Border(top: BorderSide(color: AppTheme.line))),
         child: Row(children: [
-          if (extra.imageUrl != null) ...[
-            SizedBox(width: 40, height: 40, child: SizedNetworkImage(extra.imageUrl!, fit: BoxFit.cover)),
-            const SizedBox(width: 12),
-          ],
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(extra.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-              if (extra.details.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(extra.details.join(', '), maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+            // A foto ao topo da primeira linha (regra 2027-01-02).
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (extra.imageUrl != null) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: SizedBox(width: 40, height: 40, child: SizedNetworkImage(extra.imageUrl!, fit: BoxFit.cover)),
+                  ),
+                ),
+                const SizedBox(width: 12),
               ],
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(extra.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                  if (extra.details.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(extra.details.join(', '), maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                  ],
+                ]),
+              ),
             ]),
           ),
           const SizedBox(width: 12),
@@ -2310,10 +2329,12 @@ class _QtyMenuRow extends StatelessWidget {
             button: true,
             child: SnappyTap(
               onTap: onTap,
-              child: Row(children: [
+              // A foto ao topo da primeira linha (regra 2027-01-02).
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Container(
                   width: 52,
                   height: 52,
+                  margin: const EdgeInsets.only(top: 2),
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                       color: AppTheme.inset, borderRadius: BorderRadius.circular(6), boxShadow: AppTheme.photoShadow),

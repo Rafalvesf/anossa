@@ -352,7 +352,10 @@ class _ItemRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(color: Colors.white, border: last ? null : const Border(bottom: BorderSide(color: AppTheme.line))),
           child: Row(children: [
-            ItemThumb(url: photo, size: size),
+            Expanded(
+              // A foto ao topo da primeira linha (regra 2027-01-02).
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: const EdgeInsets.only(top: 2), child: ItemThumb(url: photo, size: size)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -369,6 +372,8 @@ class _ItemRow extends StatelessWidget {
                     child: Text(warn!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF8A5A00))),
                   ),
                 ],
+              ]),
+            ),
               ]),
             ),
             const SizedBox(width: 8),
