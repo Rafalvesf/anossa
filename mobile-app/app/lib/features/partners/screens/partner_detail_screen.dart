@@ -130,6 +130,11 @@ class PartnerDetailScreen extends ConsumerStatefulWidget {
   /// seguir nem reservar; [ownerButtons] no lugar de Seguir + Mensagem,
   /// [ownerActions] no topo e [ownerFooter] no fim.
   final bool ownerView;
+
+  /// Aberta por cima do mapa (mockups «Parceiros, mapa: o perfil aberto»):
+  /// sem a seta de voltar (a seta ⌄ do mapa fica no canto) e sem o coração
+  /// no topo — o coração vai para a barra de baixo.
+  final bool overMap;
   final Widget? ownerButtons;
   final List<Widget> ownerActions;
   final List<Widget> ownerFooter;
@@ -140,6 +145,7 @@ class PartnerDetailScreen extends ConsumerStatefulWidget {
     this.selectionMode = false,
     this.publicView = false,
     this.ownerView = false,
+    this.overMap = false,
     this.ownerButtons,
     this.ownerActions = const [],
     this.ownerFooter = const [],
@@ -741,6 +747,19 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
       barAction = missing > 0 ? null : () => _openTableChoose(table, tableMenus);
     }
 
+    void toggleFavorite() {
+                if (!favorited) {
+                  for (final slug in partner.categorySlugs) {
+                    trackInterest(slug, 'favorite', partnerId: partner.id);
+                  }
+                }
+                final fav = ref.read(favoritePartnersControllerProvider.notifier);
+                fav.toggle(partner.id);
+                if (favorited) {
+                  showUndoToast(context, 'Tirado dos favoritos', onUndo: () => fav.toggle(partner.id));
+                }
+              }
+
     return Material(
       color: cream,
       child: Stack(
@@ -864,21 +883,11 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
               ].join(', '),
               favorited: favorited,
               publicView: pub,
+              overMap: widget.overMap,
               ownerActions: widget.ownerView ? widget.ownerActions : null,
               onBack: () => Navigator.of(context).canPop() ? Navigator.of(context).pop() : context.go('/partners'),
               onShare: () => _share(partner),
-              onFavorite: () {
-                if (!favorited) {
-                  for (final slug in partner.categorySlugs) {
-                    trackInterest(slug, 'favorite', partnerId: partner.id);
-                  }
-                }
-                final fav = ref.read(favoritePartnersControllerProvider.notifier);
-                fav.toggle(partner.id);
-                if (favorited) {
-                  showUndoToast(context, 'Tirado dos favoritos', onUndo: () => fav.toggle(partner.id));
-                }
-              },
+              onFavorite: toggleFavorite,
             ),
           ),
           // Sem os atalhos para as secções por baixo do topo reduzido
@@ -889,7 +898,7 @@ class _PartnerDetailScreenState extends ConsumerState<PartnerDetailScreen> {
               left: AppTheme.screenMargin,
               right: AppTheme.screenMargin,
               bottom: (bottomPad > 20 ? bottomPad : 20),
-              child: _BottomBar(box: barBox, label: barLabel, onTap: barAction),
+              child: _BottomBar(box: barBox, label: barLabel, onTap: barAction, favorited: widget.overMap ? favorited : null, onFavorite: toggleFavorite),
             ),
         ],
       ),
@@ -1613,6 +1622,7 @@ class _PartnerHero extends StatelessWidget {
   final String metaLine;
   final bool favorited;
   final bool publicView;
+  final bool overMap;
 
   /// Modo dono: estes botões no lugar de voltar, partilhar e favorito.
   final List<Widget>? ownerActions;
@@ -1628,6 +1638,7 @@ class _PartnerHero extends StatelessWidget {
     required this.metaLine,
     required this.favorited,
     required this.publicView,
+    this.overMap = false,
     this.ownerActions,
     required this.onBack,
     required this.onShare,
@@ -1713,9 +1724,11 @@ class _PartnerHero extends StatelessWidget {
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), border: Border.all(color: AppTheme.line)),
                       child: const Text('À Nossa!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
                     )
+                  else if (overMap)
+                    const SizedBox(width: 44, height: 44)
                   else
                     _GlassButton(
-                      icon: Icon(Hi.arrowLeft, size: 24, color: Color.lerp(Colors.white, AppTheme.ink, white), shadows: white > 0.5 ? null : kPhotoIconShadows),
+                      icon: const Icon(Hi.chevronLeft, size: 24, color: AppTheme.ink),
                       label: 'Voltar',
                       onTap: onBack,
                     ),
@@ -1785,8 +1798,8 @@ class _PartnerHero extends StatelessWidget {
                       label: 'Partilhar',
                       onTap: onShare,
                     ),
-                    const SizedBox(width: 10),
-                    _GlassButton(
+                    if (!overMap) const SizedBox(width: 10),
+                    if (!overMap) _GlassButton(
                       icon: Icon(favorited ? Hi.heart : Hi.heartOutline, size: 24, color: Color.lerp(Colors.white, AppTheme.ink, white), shadows: white > 0.5 ? null : kPhotoIconShadows),
                       label: favorited ? 'Remover dos favoritos' : 'Guardar nos favoritos',
                       onTap: onFavorite,
@@ -2150,7 +2163,11 @@ class _BottomBar extends StatelessWidget {
   final (String, String) box;
   final String label;
   final VoidCallback? onTap;
-  const _BottomBar({required this.box, required this.label, required this.onTap});
+
+  /// Por cima do mapa, o coração vai para a barra (entre o preço e o botão).
+  final bool? favorited;
+  final VoidCallback? onFavorite;
+  const _BottomBar({required this.box, required this.label, required this.onTap, this.favorited, this.onFavorite});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -2178,6 +2195,24 @@ class _BottomBar extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 12),
+          if (favorited != null) ...[
+            SnappyTap(
+              onTap: onFavorite,
+              semanticLabel: favorited! ? 'Remover dos favoritos' : 'Guardar nos favoritos',
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: ShapeDecoration(
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(23),
+                    side: const BorderSide(color: AppTheme.ink, width: 1.5),
+                  ),
+                ),
+                child: Icon(favorited! ? Hi.heart : Hi.heartOutline, size: 22, color: favorited! ? const Color(0xFFC8553D) : AppTheme.ink),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
           Expanded(
             child: SizedBox(
               height: 52,
@@ -2186,7 +2221,8 @@ class _BottomBar extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.action,
                   foregroundColor: Colors.white,
-                  shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.button))),
+                  // Dentro da barra fixa, cantos 23 (a curva da barra; DESIGN.md §0).
+                  shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(23))),
                   textStyle: const TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       fontFamilyFallback: AppTheme.fontFamilyFallback,

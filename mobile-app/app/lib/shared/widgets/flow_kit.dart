@@ -67,7 +67,7 @@ class FlowBackCircle extends StatelessWidget {
           width: 44,
           height: 44,
           alignment: Alignment.center,
-          child: const Icon(Hi.arrowLeft, size: 24, color: AppTheme.ink),
+          child: const Icon(Hi.chevronLeft, size: 24, color: AppTheme.ink),
         ),
       );
 }

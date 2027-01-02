@@ -412,6 +412,8 @@ class PhotoIconBox extends StatelessWidget {
       );
 }
 
+bool _isBack(IconData i) => i == Hi.chevronLeft || i == Hi.arrowLeft;
+
 class V2RoundButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -436,7 +438,10 @@ class V2RoundButton extends StatelessWidget {
           // Sem círculo: o ícone preto 24 sozinho, área de toque 44
           // (DESIGN.md §2, pedido 2026-11-30). Sobre fotos, branco com sombra.
           alignment: Alignment.center,
-          child: onPhoto ? PhotoIconBox(icon) : Icon(icon, size: 24, color: AppTheme.ink),
+          // Voltar é sempre a mesma seta preta sozinha, também sobre fotos
+          // (regra do Rafael, 2027-01-02: «as setas para voltar para trás
+          // devem ser sempre as mesmas»).
+          child: onPhoto && !_isBack(icon) ? PhotoIconBox(icon) : Icon(_isBack(icon) ? Hi.chevronLeft : icon, size: 24, color: AppTheme.ink),
         ),
       ),
     );

@@ -126,7 +126,7 @@ class _ScanScreenState extends State<ScanScreen> {
               padding: const EdgeInsets.fromLTRB(AppTheme.screenMargin, 8, AppTheme.screenMargin, 40),
               children: [
                 Row(children: [
-                  V2RoundButton(icon: Hi.arrowLeft, tooltip: 'Voltar', onTap: () => Navigator.of(context).maybePop()),
+                  V2RoundButton(icon: Hi.chevronLeft, tooltip: 'Voltar', onTap: () => Navigator.of(context).maybePop()),
                 ]),
                 if (r.result == 'ok') ...[
                   const SizedBox(height: 12),
@@ -558,7 +558,7 @@ class _ChargeScreenState extends State<ChargeScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: V2RoundButton(icon: Hi.arrowLeft, tooltip: 'Voltar', onTap: _back),
+                child: V2RoundButton(icon: Hi.chevronLeft, tooltip: 'Voltar', onTap: _back),
               ),
               const SizedBox(height: 12),
               Text(_req == null ? 'Cobrar' : 'QR para pagar',

@@ -86,7 +86,7 @@ class _PlacesMapScreenState extends ConsumerState<PlacesMapScreen> {
               category: p.primaryCategoryLabel,
               photo: () => PartnerPhoto(p, iconSize: 12),
               card: (_) => _PartnerCard(p),
-              open: (c) => openOverMap(c, PartnerDetailScreen(partner: p)),
+              open: (c) => openOverMap(c, PartnerDetailScreen(partner: p, overMap: true)),
             ),
       ];
     }
@@ -347,7 +347,7 @@ class _PartnerCard extends ConsumerWidget {
     final now = hours?.nowLabel();
     final open = hours?.isOpenNow() ?? false;
     final restaurant = p.primaryCategorySlug == 'restaurants';
-    void openIt() => openOverMap(context, PartnerDetailScreen(partner: p));
+    void openIt() => openOverMap(context, PartnerDetailScreen(partner: p, overMap: true));
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SnappyTap(
         onTap: openIt,
@@ -515,7 +515,7 @@ class _OverMapState extends State<_OverMap> with TickerProviderStateMixin {
                   data: mq.copyWith(padding: mq.padding.copyWith(top: mq.padding.top * t)),
                   child: widget.page,
                 ),
-                // A barrinha (puxar para baixo fecha) ou, já em cima, a seta ⌄.
+                // A barrinha (puxar para baixo fecha), branca por cima da capa.
                 Positioned(
                   left: 0,
                   right: 0,
@@ -531,23 +531,34 @@ class _OverMapState extends State<_OverMap> with TickerProviderStateMixin {
                       }
                     },
                     child: SizedBox(
-                      height: 28 + mq.padding.top * t,
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: t < 0.5
-                            ? Padding(
-                                padding: const EdgeInsets.only(bottom: 13),
-                                child: Container(width: 40, height: 5, decoration: BoxDecoration(color: const Color(0xFFCFCFCF), borderRadius: BorderRadius.circular(3))),
-                              )
-                            : SnappyTap(
-                                onTap: _down,
-                                semanticLabel: 'Voltar ao mapa',
-                                child: const Icon(Hi.chevronDown, size: 24, color: AppTheme.ink),
+                      height: 28,
+                      child: t < 0.5
+                          ? Align(
+                              alignment: Alignment.topCenter,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Container(width: 40, height: 5, decoration: BoxDecoration(color: const Color(0xD9FFFFFF), borderRadius: BorderRadius.circular(3))),
                               ),
-                      ),
+                            )
+                          : null,
                     ),
                   ),
                 ),
+                // Já em cima: a mesma seta de voltar de todas as páginas, mas a
+                // apontar para baixo (regra 2027-01-02); volta ao mapa.
+                if (t >= 0.5)
+                  Positioned(
+                    left: 10,
+                    top: mq.padding.top + 8,
+                    child: Opacity(
+                      opacity: ((t - 0.5) * 2).clamp(0.0, 1.0),
+                      child: SnappyTap(
+                        onTap: _down,
+                        semanticLabel: 'Voltar ao mapa',
+                        child: const SizedBox(width: 44, height: 44, child: Icon(Hi.chevronDown, size: 24, color: AppTheme.ink)),
+                      ),
+                    ),
+                  ),
                 // A barra verde 3 que conta os 4 s.
                 if (t == 0 && _timer.isAnimating)
                   Positioned(

@@ -1133,7 +1133,7 @@ class _PartnerChoosePage extends ConsumerWidget {
             Positioned(
               left: 8,
               top: top + 6,
-              child: V2RoundButton(icon: Hi.arrowLeft, tooltip: 'Voltar', onPhoto: true, onTap: () => _back(context)),
+              child: V2RoundButton(icon: Hi.chevronLeft, tooltip: 'Voltar', onPhoto: true, onTap: () => _back(context)),
             ),
           ]),
         ),
