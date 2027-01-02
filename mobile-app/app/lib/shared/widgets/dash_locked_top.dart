@@ -60,6 +60,9 @@ class DashLockedBridge {
   /// As abas verdadeiras (para saber quando chegam ao topo).
   final tabsKey = GlobalKey();
 
+  /// O cartão do topo verdadeiro (a caixa do dia monta-se a partir dele).
+  final cardKey = GlobalKey();
+
   void dispose() {
     data.dispose();
     tabs.dispose();
@@ -94,6 +97,12 @@ class DashLockedTop extends StatelessWidget {
   final ValueChanged<int>? onSelect;
   final GlobalKey? tabsKey;
 
+  /// O cartão do topo verdadeiro (DashTopCard). Com ele, a caixa do dia
+  /// monta-se a partir do cartão: o topo do cartão prende-se por baixo da
+  /// barra e o fundo acompanha o dedo até ficar com 56 (mockup «Animação a
+  /// descer e a subir»), sem aparecer por cima dele a fazer sombra dupla.
+  final GlobalKey? cardKey;
+
   const DashLockedTop({
     super.key,
     required this.scroll,
@@ -105,6 +114,7 @@ class DashLockedTop extends StatelessWidget {
     this.selected = 0,
     this.onSelect,
     this.tabsKey,
+    this.cardKey,
   });
 
   static const _range = 110.0;
@@ -113,6 +123,16 @@ class DashLockedTop extends StatelessWidget {
   /// «Sexta, 20:30» a partir do dia e da hora.
   static String whenLine(DateTime? d, String? time) =>
       d == null ? 'Data por anunciar' : [_weekdays[d.weekday - 1], if (time?.isNotEmpty == true) time!].join(', ');
+
+  static Rect? _rect(GlobalKey? key) {
+    final box = key?.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    try {
+      return box.localToGlobal(Offset.zero) & box.size;
+    } catch (_) {
+      return null;
+    }
+  }
 
   double? _tabsTop() {
     final box = tabsKey?.currentContext?.findRenderObject() as RenderBox?;
@@ -131,6 +151,8 @@ class DashLockedTop extends StatelessWidget {
     return AnimatedBuilder(
       animation: scroll,
       builder: (context, _) {
+        final card = _rect(cardKey);
+        if (card != null) return _morph(context, card, topPad, reduce);
         final y = scroll.safeOffset;
         var t = ((y - (collapseAt - _range)) / _range).clamp(0.0, 1.0).toDouble();
         if (reduce) t = t > 0.5 ? 1 : 0;
@@ -243,11 +265,149 @@ class DashLockedTop extends StatelessWidget {
   }
 }
 
+extension _Morph on DashLockedTop {
+  Widget _header(double e) => Padding(
+        padding: EdgeInsets.fromLTRB(onBack != null ? 8 : 16 + 44 + 4, 8, 8, 0),
+        child: SizedBox(
+          height: 52,
+          child: Row(children: [
+            if (onBack != null) ...[
+              SnappyTap(
+                onTap: onBack,
+                semanticLabel: 'Voltar',
+                child: const SizedBox(width: 44, height: 44, child: Icon(Hi.chevronLeft, size: 24, color: AppTheme.ink)),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Expanded(
+              child: Opacity(
+                opacity: e,
+                child: Transform.translate(
+                  offset: Offset(0, lerpDouble(16, 0, e)!),
+                  child: Row(children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: SizedBox(width: 52, height: 52, child: data.thumb),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(data.title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                        if (data.meta.isNotEmpty)
+                          Text(data.meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppTheme.inkMuted)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+            for (final a in actions)
+              Opacity(
+                opacity: e,
+                child: WithCount(
+                  count: a.count,
+                  child: SnappyTap(
+                    onTap: a.onTap,
+                    semanticLabel: a.label,
+                    child: SizedBox(width: 44, height: 44, child: Icon(a.icon, size: 24, color: AppTheme.ink)),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+
+  /// A caixa monta-se a partir do cartão verdadeiro: até o cartão chegar à
+  /// barra, só a barra branca aparece (a capa passa por baixo dela); depois
+  /// o topo do cartão fica preso e o fundo sobe com o dedo até aos 56 — o
+  /// cartão verdadeiro vê-se por dentro e a caixa do dia aparece por cima
+  /// dele, sem duas caixas ao mesmo tempo. Ao subir, desfaz-se igual.
+  Widget _morph(BuildContext context, Rect card, double topPad, bool reduce) {
+    const boxH = 56.0;
+    final target = topPad + 8 + 52 + 12;
+    // A barra aparece nos 90 px antes de o cartão lá chegar.
+    var e = (1 - (card.top - target) / 90).clamp(0.0, 1.0).toDouble();
+    final d = (target - card.top).clamp(0.0, double.infinity).toDouble();
+    final span = (card.height - boxH).clamp(1.0, double.infinity).toDouble();
+    var p = (d / span).clamp(0.0, 1.0).toDouble();
+    if (reduce) {
+      e = e > 0.5 ? 1 : 0;
+      p = p > 0.5 ? 1 : 0;
+    }
+    if (e <= 0) return const SizedBox.shrink();
+    final h = card.top >= target ? null : (reduce ? (p >= 1 ? boxH : card.height) : (card.height - d).clamp(boxH, card.height).toDouble());
+    final locked = h != null && p >= 1;
+    final realTabs = _tabsTop();
+    final barBottom = target + boxH + 12;
+    final pinTabs = tabs.isNotEmpty && locked && realTabs != null && realTabs <= barBottom;
+    final band = ColoredBox(
+      color: Colors.white.withValues(alpha: Curves.easeOut.transform(e)),
+      child: Padding(padding: EdgeInsets.only(top: topPad), child: SizedBox(height: 8 + 52 + 12, child: Align(alignment: Alignment.topCenter, child: _header(Curves.easeOutCubic.transform(e))))),
+    );
+    return IgnorePointer(
+      ignoring: e < 1,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        band,
+        if (h != null) ...[
+          // A caixa: prende-se no sítio do cartão, já com a caixa do dia em
+          // cima, e encolhe com o dedo até aos 56 (sem imagens por cima umas
+          // das outras).
+          ColoredBox(
+            color: Colors.white,
+            child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenMargin),
+            child: SizedBox(
+              height: h,
+              child: Stack(clipBehavior: Clip.none, children: [
+                // Por cima do cartão, o branco da barra continua por fora dele
+                // (sem ele a lista passava entre a barra e a caixa).
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: AppTheme.line),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: boxH,
+                  child: _DayBox(data: data, bare: true),
+                ),
+              ]),
+            ),
+          ),
+          ),
+          const ColoredBox(color: Colors.white, child: SizedBox(height: 12)),
+          if (pinTabs) ...[
+            ColoredBox(
+              color: Colors.white,
+              child: LineTabs(tabs: tabs, selected: selected, onSelect: (i) => onSelect?.call(i)),
+            ),
+            const IgnorePointer(child: TopFade()),
+          ] else if (locked) ...[
+            const Divider(height: 1, thickness: 1, color: AppTheme.line),
+            const TopFade(),
+          ],
+        ],
+      ]),
+    );
+  }
+}
+
 /// A caixa do dia: quadrado verde 40 (mês + dia), «Sexta, 20:30» 16 e
 /// «Faltam N dias, N vão» 13, e o botão com contorno.
 class _DayBox extends StatelessWidget {
   final DashLockedData data;
-  const _DayBox({required this.data});
+
+  /// Sem o fundo e a linha (quando a caixa à volta já os desenha).
+  final bool bare;
+  const _DayBox({required this.data, this.bare = false});
 
   @override
   Widget build(BuildContext context) {
@@ -255,11 +415,13 @@ class _DayBox extends StatelessWidget {
     return Container(
         height: 56,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(6),
-          boxShadow: const [BoxShadow(color: Color(0x0F171713), blurRadius: 18, offset: Offset(0, 6))],
-        ),
+        decoration: bare
+            ? null
+            : BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: AppTheme.line),
+              ),
         child: Row(children: [
           Container(
             width: 40,

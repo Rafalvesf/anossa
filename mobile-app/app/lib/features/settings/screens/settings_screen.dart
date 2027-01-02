@@ -75,7 +75,8 @@ class SettingsScreen extends ConsumerWidget {
 // resto" (parceiro e organizador usam os mesmos componentes).
 // Mockup "Definições (botão)" (2026-11-12): fundo creme, grupos brancos
 // de cantos 22, linhas de 56 sem ícones, títulos de secção espaçados.
-const _pageBackground = Color(0xFFF2F2F2);
+// Fundo branco como todas as páginas (DESIGN.md §1, 2026-11-30; pedido 2027-01-02).
+const _pageBackground = Colors.white;
 
 class _SettingsPage extends StatelessWidget {
   final String title;

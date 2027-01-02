@@ -1614,7 +1614,7 @@ Pranchetas «Fluxo novo» do canvas. Peças em `shared/widgets/flow_kit.dart`
   feito!» com «Convidar» (a
   página Convidar: por link ou a pessoas da app). O «Como vai ser?» fica em
   `events.event_format` (migração 245).
-- **Painel do evento acabado de criar** (sem convidados nem reservas;
+- *(Saiu a 2027-01-02, pedido do Rafael: o evento novo abre logo o painel com as abas, §0 «Painéis, mockups de 2026-12-27».)* **Painel do evento acabado de criar** (sem convidados nem reservas;
   `FreshEventPanel`): cartão azul com a capa por pôr, o dia, o nome 28 e
   «Convidar» 52; «A seguir» com «Quantas pessoas» e «A que horas» (pessoas
   previstas, sem limite de entradas); o caminho «Até ao …» em três paragens

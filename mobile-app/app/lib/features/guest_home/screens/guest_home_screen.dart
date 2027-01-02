@@ -206,6 +206,7 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
   /// vai e Programa.
   int _tab = 0;
   final _tabsKey = GlobalKey();
+  final _cardKey = GlobalKey();
   final _todoKey = GlobalKey();
   final _tableKey = GlobalKey();
   final _programKey = GlobalKey();
@@ -355,7 +356,7 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
       // Disse que não vai: o resumo «Faltam…» com «Não vais · Mudar»,
       // presentes e anfitriões (mockup 2026-11-21).
       body.addAll([
-        DashTopCard(
+        KeyedSubtree(key: _cardKey, child: DashTopCard(
           date: date,
           time: event.ceremonyTime,
           place: place,
@@ -367,7 +368,7 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
           onChange: editAnswer,
           changeLabel: 'Mudar',
           changeFilled: true,
-        ),
+        )),
         if (presents != null) ...[const KitCaps('Presentes'), KitGroup([presents])],
         hosts,
       ]);
@@ -383,7 +384,7 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
       if (started) {
         body.addAll([const KitCaps('Agora', top: 16, line: false), DashNow(program: program)]);
       } else {
-        body.add(DashTopCard(
+        body.add(KeyedSubtree(key: _cardKey, child: DashTopCard(
           date: date,
           time: event.ceremonyTime,
           place: place,
@@ -394,7 +395,7 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
           whoNames: ['Tu', ...withNames],
           onChange: going ? editAnswer : null,
           changeLabel: 'Alterar',
-        ));
+        )));
       }
       // «O teu convite» saiu (2026-11-21): o «Vou / Não vou» está só na
       // página principal dos eventos (e no RSVP pelo link).
@@ -529,6 +530,7 @@ class _GuestHomeBodyState extends ConsumerState<_GuestHomeBody> {
           // As abas presas por baixo (mockup «Convidado, topo preso»).
           tabs: withTabs ? tabs : const [],
           tabsKey: withTabs ? _tabsKey : null,
+          cardKey: _cardKey,
           selected: tab,
           onSelect: withTabs ? (i) => setState(() => _tab = i) : null,
           actions: [

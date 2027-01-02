@@ -267,6 +267,7 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
                     tabs: tabs,
                     selected: sel,
                     tabsKey: _locked.tabsKey,
+                    cardKey: _locked.cardKey,
                     onSelect: (i) => _locked.select.value = i,
                     actions: [
                       DashLockedAction(Hi.share, 'Partilhar o convite', () => shareEventInvite(context, event)),
@@ -531,6 +532,10 @@ _Look _look(BuildContext context, WidgetRef ref) {
 /// contam), e ainda não passou nem é hoje. Enquanto alguma coisa carrega,
 /// fica o painel de sempre.
 bool _isFreshEvent(WidgetRef ref, Event event) {
+  // Saiu (pedido do Rafael, 2027-01-02: «quando criei evento aparece a
+  // dashboard errada»): o evento novo abre logo o painel com as abas dos
+  // mockups de 2026-12-27/28 (capa cinzenta, «Pôr foto de capa» nas Sugestões).
+  if (kFreshPanelRetired) return false;
   final eventDate = event.eventDate;
   if (eventDate != null) {
     final now = DateTime.now();
@@ -548,6 +553,8 @@ bool _isFreshEvent(WidgetRef ref, Event event) {
   if (requests == null || requests.isNotEmpty) return false;
   return true;
 }
+
+const kFreshPanelRetired = true;
 
 /// O conteúdo da página do evento num estilo.
 class _PageBody extends ConsumerWidget {
@@ -2845,7 +2852,9 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
         : <Widget>[
             // Topo, proposta A (pedido 2026-12-14): o cartão com o dia, o
             // local, o «Faltam» e os convidados.
-            DashTopCard(
+            KeyedSubtree(
+              key: widget.locked?.cardKey,
+              child: DashTopCard(
               date: w.eventDate,
               time: info?.ceremonyTime,
               place: w.venue?.isNotEmpty == true ? w.venue : w.location,
@@ -2857,6 +2866,7 @@ class _OrgBodyState extends ConsumerState<_OrgBody> {
               onChange: onChange,
               changeLabel: change,
               changeFilled: filled,
+            ),
             ),
           ];
     final showProgram = !isPast;
