@@ -931,6 +931,14 @@ export const MIGRATIONS: PendingMigration[] = [
     after: "275",
     check: { kind: "marker", id: "276" },
   },
+  {
+    file: "277_corrige_reservar_mesa.sql",
+    date: "2027-01-02",
+    title: "Corrige reservar mesa",
+    what: "Reservar mesa dava erro («Não foi possível reservar a mesa»): a função que cria a reserva gravava o histórico com o tipo errado. Corrige só isso. Pode correr já, antes ou depois da 276.",
+    after: "275",
+    check: { kind: "marker", id: "277" },
+  },
 ];
 
 export const RAW_BASE = "https://raw.githubusercontent.com/Rafalvesf/copo-dagua/master/database/migrations/";
