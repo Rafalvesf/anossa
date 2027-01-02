@@ -232,6 +232,7 @@ const _tasca = Partner(
   rating: 4.8,
   reviewCount: 32,
   startingPrice: 9,
+  description: '',
 );
 
 final _reviews = [
