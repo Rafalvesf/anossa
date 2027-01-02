@@ -1728,7 +1728,7 @@ class _PartnerHero extends StatelessWidget {
                     const SizedBox(width: 44, height: 44)
                   else
                     _GlassButton(
-                      icon: Icon(Hi.arrowLeft, size: 24, color: Color.lerp(Colors.white, AppTheme.ink, white), shadows: white > 0.5 ? null : kPhotoIconShadows),
+                      icon: const Icon(Hi.chevronLeft, size: 24, color: AppTheme.ink),
                       label: 'Voltar',
                       onTap: onBack,
                     ),

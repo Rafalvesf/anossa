@@ -1126,12 +1126,11 @@ class _SheetRound extends StatelessWidget {
         child: SnappyTap(
           onTap: onTap,
           child: Container(
-            // Botão redondo preto 44, ícone branco sólido 20 (DESIGN.md §2/§6.3).
+            // O ícone preto 24 sozinho, como em toda a app (regra 2027-01-02).
             width: 44,
             height: 44,
-            decoration: const BoxDecoration(color: AppTheme.ink, shape: BoxShape.circle),
             alignment: Alignment.center,
-            child: Icon(icon, size: 20, color: Colors.white),
+            child: Icon(icon, size: 24, color: AppTheme.ink),
           ),
         ),
       );

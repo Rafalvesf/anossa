@@ -136,13 +136,9 @@ class CircleBackButton extends StatelessWidget {
         child: Container(
           width: 44,
           height: 44,
-          // Preto, ícone branco 20 (DESIGN.md §2 — botão redondo).
-          decoration: const BoxDecoration(
-            color: AppTheme.ink,
-            shape: BoxShape.circle,
-          ),
+          // A mesma seta de voltar em todo o lado (regra 2027-01-02): preta 24, sem círculo.
           alignment: Alignment.center,
-          child: const Icon(Hi.chevronLeft, color: Colors.white, size: 20),
+          child: const Icon(Hi.chevronLeft, color: AppTheme.ink, size: 24),
         ),
       ),
     );

@@ -544,30 +544,18 @@ class _OverMapState extends State<_OverMap> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
-                // Já em cima (mockup «Parceiros, mapa: animação dos 4 s»): a seta
-                // ⌄ no canto de cima à esquerda, branca no quadrado verde 36 a
-                // 75 % (cantos 6), como os ícones sobre fotos; volta ao mapa.
+                // Já em cima: a mesma seta de voltar de todas as páginas, mas a
+                // apontar para baixo (regra 2027-01-02); volta ao mapa.
                 if (t >= 0.5)
                   Positioned(
-                    left: 14,
-                    top: mq.padding.top + 4,
+                    left: 10,
+                    top: mq.padding.top + 8,
                     child: Opacity(
                       opacity: ((t - 0.5) * 2).clamp(0.0, 1.0),
                       child: SnappyTap(
                         onTap: _down,
                         semanticLabel: 'Voltar ao mapa',
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Center(
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(color: AppTheme.action.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(6)),
-                              child: const Icon(Hi.chevronDown, size: 24, color: Colors.white),
-                            ),
-                          ),
-                        ),
+                        child: const SizedBox(width: 44, height: 44, child: Icon(Hi.chevronDown, size: 24, color: AppTheme.ink)),
                       ),
                     ),
                   ),

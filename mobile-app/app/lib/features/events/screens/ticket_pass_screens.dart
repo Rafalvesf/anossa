@@ -120,7 +120,7 @@ class MyQrScreen extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: PressScale(child: IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Hi.arrowLeft), tooltip: 'Voltar')),
+              child: PressScale(child: IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Hi.chevronLeft), tooltip: 'Voltar')),
             ),
             const SizedBox(height: 4),
             if (eyebrow != null)

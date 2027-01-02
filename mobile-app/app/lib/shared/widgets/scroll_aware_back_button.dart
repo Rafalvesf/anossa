@@ -121,9 +121,8 @@ class _ScrollAwareBackButtonState extends State<ScrollAwareBackButton> {
             curve: Curves.easeOut,
             // Sobre a foto, o quadrado verde a 75 % (regra 2026-12-26);
             // depois de a passar, o ícone preto sozinho.
-            child: widget.imageExtent > 0 && _offset < widget.imageExtent
-                ? const PhotoIconBox(Hi.chevronLeft)
-                : const Icon(Hi.chevronLeft, size: 24, color: AppTheme.ink),
+            // Sempre a mesma seta preta sozinha (regra 2027-01-02).
+            child: const Icon(Hi.chevronLeft, size: 24, color: AppTheme.ink),
           ),
         ),
       ),

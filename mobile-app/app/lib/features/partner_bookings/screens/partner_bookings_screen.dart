@@ -187,7 +187,7 @@ class _PartnerBookingsScreenState extends ConsumerState<PartnerBookingsScreen> {
               // Abre por cima do Início (pedido 2026-12-20): com a seta.
               Align(
                 alignment: Alignment.centerLeft,
-                child: V2RoundButton(icon: Hi.arrowLeft, tooltip: 'Voltar', onTap: () => leave(context)),
+                child: V2RoundButton(icon: Hi.chevronLeft, tooltip: 'Voltar', onTap: () => leave(context)),
               ),
               const SizedBox(height: 8),
               const Text('Pedidos', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: AppTheme.ink)),

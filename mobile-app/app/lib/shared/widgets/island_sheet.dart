@@ -406,7 +406,7 @@ class IslandBackButton extends StatelessWidget {
   const IslandBackButton({super.key, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => IslandRoundButton(icon: Hi.arrowLeft, label: 'Voltar', onTap: onTap);
+  Widget build(BuildContext context) => IslandRoundButton(icon: Hi.chevronLeft, label: 'Voltar', onTap: onTap);
 }
 
 /// Conteúdo de diálogo dentro da ilha: título, texto/campo e botões em
