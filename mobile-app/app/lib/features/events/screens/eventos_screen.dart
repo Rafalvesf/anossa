@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import '../../guests/widgets/menu_gifts.dart' show checkGivenMenusOnOpen;
 import '../../../shared/widgets/map_pill_button.dart';
 import '../../../shared/widgets/my_avatar.dart';
 import '../../../shared/widgets/count_badge.dart' show WithCount;
@@ -114,6 +115,10 @@ class _EventosScreenState extends ConsumerState<EventosScreen> {
   void initState() {
     super.initState();
     _search.addListener(() => setState(() {}));
+    // Um menu que me deram (migração 276): em ecrã inteiro, uma vez.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) checkGivenMenusOnOpen(context);
+    });
   }
 
   @override
